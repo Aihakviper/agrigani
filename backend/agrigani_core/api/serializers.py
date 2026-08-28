@@ -7,7 +7,10 @@ from django.contrib.auth import authenticate, get_user_model
 from django.contrib.auth.tokens import default_token_generator
 from django.utils.encoding import force_str
 from django.utils.http import urlsafe_base64_decode
-from agrigani_core.core.models import Farmer, Disease, Treatment, Vendor, Diagnosis, DiagnosisVendor
+from agrigani_core.core.models import (
+    Diagnosis, DiagnosisVendor, Disease, Farmer, Product, Treatment,
+    Vendor, VendorProduct,
+)
 
 
 User = get_user_model()
@@ -145,25 +148,69 @@ class DiseaseListSerializer(serializers.ModelSerializer):
 
 class VendorSerializer(serializers.ModelSerializer):
     """Serializer for Vendor model."""
-    
+    inventory = serializers.SerializerMethodField()
+
+    def get_inventory(self, vendor):
+        inventory = vendor.inventory.filter(
+            in_stock=True,
+            product__is_active=True,
+        ).select_related('product')
+        return VendorProductSerializer(inventory, many=True).data
+
     class Meta:
         model = Vendor
         fields = [
             'id', 'name', 'vendor_type', 'phone_number', 'email',
             'address', 'location', 'region_code', 
             'latitude', 'longitude', 'is_verified', 'rating',
-            'created_at', 'updated_at'
+            'inventory', 'created_at', 'updated_at'
         ]
-        read_only_fields = ['id', 'created_at', 'updated_at']
+        read_only_fields = fields
+
+
+class ProductSerializer(serializers.ModelSerializer):
+    """Public treatment-product catalogue shape."""
+    diseases = serializers.SerializerMethodField()
+
+    def get_diseases(self, product):
+        return sorted({
+            treatment.disease.name
+            for treatment in product.treatments.select_related('disease')
+        })
+
+    class Meta:
+        model = Product
+        fields = [
+            'id', 'name', 'category', 'active_ingredient', 'description',
+            'diseases', 'is_active', 'created_at', 'updated_at',
+        ]
+        read_only_fields = fields
+
+
+class VendorProductSerializer(serializers.ModelSerializer):
+    """Public vendor price and availability listing."""
+    product = ProductSerializer(read_only=True)
+    vendor_name = serializers.CharField(source='vendor.name', read_only=True)
+    vendor_region_code = serializers.CharField(source='vendor.region_code', read_only=True)
+
+    class Meta:
+        model = VendorProduct
+        fields = [
+            'id', 'vendor', 'vendor_name', 'vendor_region_code', 'product',
+            'price', 'currency', 'package_size', 'in_stock', 'stock_quantity',
+            'offers_delivery', 'last_price_update',
+        ]
+        read_only_fields = fields
 
 
 class DiagnosisVendorSerializer(serializers.ModelSerializer):
     """Serializer for recommended vendors in diagnosis."""
     vendor = VendorSerializer(read_only=True)
+    matched_products = VendorProductSerializer(many=True, read_only=True)
     
     class Meta:
         model = DiagnosisVendor
-        fields = ['vendor', 'distance_km']
+        fields = ['vendor', 'distance_km', 'matched_products']
 
 
 class DiagnosisSerializer(serializers.ModelSerializer):

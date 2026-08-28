@@ -12,14 +12,13 @@ Required action: create a new cleanup branch from `mvp-development`, choose the
 intended implementation in each file, preserve current API/auth behaviour, and
 perform browser smoke tests.
 
-### Public vendor and disease writes
+### Public disease writes
 
-`DiseaseViewSet` and `VendorViewSet` are full `ModelViewSet` classes with
-`AllowAny`. Anonymous callers can potentially create, edit, verify, rate, or
-delete records.
+`DiseaseViewSet` remains a full `ModelViewSet` with `AllowAny`. Anonymous
+callers can potentially create, edit, or delete disease and treatment records.
 
-Required action: make public access read-only and restrict writes to authorized
-admins or verified vendor owners.
+Vendor, product, and inventory APIs are now public read-only. Their writes are
+managed through Django Admin.
 
 ## P1: MVP reliability
 
@@ -51,19 +50,18 @@ focused retraining.
 
 ## Marketplace roadmap
 
-The current vendor feature only selects up to five verified vendors in the
-same region. It does not match products, calculate distance, check stock, or
-record leads.
+The vendor feature now matches verified regional vendors to active in-stock
+products associated with the diagnosed disease treatment. It does not yet
+calculate distance or record leads.
 
 Recommended sequence:
 
-1. Secure vendor writes and add vendor ownership.
-2. Add Product and VendorProduct inventory.
-3. Match products to treatment recommendations.
-4. Add price, stock, WhatsApp, delivery, and last-updated fields.
-5. Rank verified vendors by relevance, distance, availability, and rating.
-6. Track calls/WhatsApp inquiries before building checkout.
-7. Consider Paystack or Flutterwave only after validating transaction demand.
+1. Add vendor ownership and self-service onboarding.
+2. Add WhatsApp contact and stock-update workflows.
+3. Calculate distance when farmer and vendor coordinates are available.
+4. Rank by relevance, distance, availability, price freshness, and rating.
+5. Track calls/WhatsApp inquiries before building checkout.
+6. Consider Paystack or Flutterwave only after validating transaction demand.
 
 ## Production readiness
 

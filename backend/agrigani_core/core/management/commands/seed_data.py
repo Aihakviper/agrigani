@@ -5,7 +5,22 @@ Usage: python manage.py seed_data
 
 from django.core.management.base import BaseCommand
 from agrigani_core.api.crop_catalog import CROP_CLASS_CATALOG
-from agrigani_core.core.models import Disease, Treatment, Vendor
+from agrigani_core.core.models import Disease, Product, Treatment, Vendor, VendorProduct
+
+
+def product_category(name, active_ingredient):
+    text = f"{name} {active_ingredient}".lower()
+    if 'miticide' in text:
+        return 'MITICIDE'
+    if 'biopesticide' in text or 'biological' in text or 'bacillus' in text:
+        return 'BIOCONTROL'
+    if 'insecticide' in text or 'emamectin' in text or 'whitefly' in text:
+        return 'INSECTICIDE'
+    if any(term in text for term in (
+        'fungicide', 'copper', 'mancozeb', 'chlorothalonil', 'azoxystrobin'
+    )):
+        return 'FUNGICIDE'
+    return 'OTHER'
 
 
 class Command(BaseCommand):
@@ -124,6 +139,7 @@ class Command(BaseCommand):
         ]
         
         vendors_created = 0
+        seeded_vendors = []
         
         for vendor_data in vendors_data:
             vendor, created = Vendor.objects.get_or_create(
@@ -134,10 +150,56 @@ class Command(BaseCommand):
             if created:
                 vendors_created += 1
                 self.stdout.write(f'  Created vendor: {vendor.name}')
+            seeded_vendors.append(vendor)
+
+        products_created = 0
+        listings_created = 0
+        sellable_treatments = Treatment.objects.exclude(
+            active_ingredient__iexact='N/A'
+        ).exclude(
+            medicine_name__istartswith='No treatment'
+        ).exclude(
+            medicine_name__istartswith='No chemical'
+        )
+
+        for treatment in sellable_treatments:
+            product, created = Product.objects.update_or_create(
+                name=treatment.medicine_name,
+                defaults={
+                    'category': product_category(
+                        treatment.medicine_name,
+                        treatment.active_ingredient,
+                    ),
+                    'active_ingredient': treatment.active_ingredient,
+                    'description': f"Product option for {treatment.disease.name}",
+                    'is_active': True,
+                },
+            )
+            product.treatments.add(treatment)
+            products_created += int(created)
+
+            for vendor in seeded_vendors:
+                if not vendor.is_verified or vendor.vendor_type == 'VET_CLINIC':
+                    continue
+                _, listing_created = VendorProduct.objects.update_or_create(
+                    vendor=vendor,
+                    product=product,
+                    defaults={
+                        'price': 2500 + (product.id % 8) * 750,
+                        'currency': 'NGN',
+                        'package_size': '1 pack',
+                        'in_stock': True,
+                        'stock_quantity': 10,
+                        'offers_delivery': vendor.region_code in {'NG-FC', 'NG-KD'},
+                    },
+                )
+                listings_created += int(listing_created)
         
         self.stdout.write(self.style.SUCCESS(
             f'\nDatabase seeded successfully!\n'
             f'  - {diseases_created} diseases created\n'
             f'  - {treatments_created} treatments created\n'
-            f'  - {vendors_created} vendors created'
+            f'  - {vendors_created} vendors created\n'
+            f'  - {products_created} products created\n'
+            f'  - {listings_created} inventory listings created'
         ))

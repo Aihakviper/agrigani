@@ -3,7 +3,10 @@ Admin configuration for AgriGani Core models.
 """
 
 from django.contrib import admin
-from .models import Farmer, Disease, Treatment, Vendor, Diagnosis, DiagnosisVendor
+from .models import (
+    Diagnosis, DiagnosisVendor, Disease, Farmer, Product, Treatment,
+    Vendor, VendorProduct,
+)
 
 
 @admin.register(Farmer)
@@ -36,6 +39,25 @@ class VendorAdmin(admin.ModelAdmin):
     list_filter = ['vendor_type', 'region_code', 'is_verified']
     search_fields = ['name', 'phone_number', 'address', 'location']
     ordering = ['-is_verified', '-rating']
+
+
+@admin.register(Product)
+class ProductAdmin(admin.ModelAdmin):
+    list_display = ['name', 'category', 'active_ingredient', 'is_active', 'updated_at']
+    list_filter = ['category', 'is_active']
+    search_fields = ['name', 'active_ingredient', 'description']
+    filter_horizontal = ['treatments']
+
+
+@admin.register(VendorProduct)
+class VendorProductAdmin(admin.ModelAdmin):
+    list_display = [
+        'product', 'vendor', 'price', 'currency', 'package_size',
+        'in_stock', 'offers_delivery', 'last_price_update',
+    ]
+    list_filter = ['in_stock', 'offers_delivery', 'currency', 'vendor__region_code']
+    search_fields = ['product__name', 'vendor__name', 'product__active_ingredient']
+    autocomplete_fields = ['product', 'vendor']
 
 
 @admin.register(Diagnosis)

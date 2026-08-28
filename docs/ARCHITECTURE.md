@@ -36,7 +36,7 @@ The current frontend files contain unresolved Git conflict markers. See
 The Django project lives under `backend/`.
 
 - `agrigani_core/core/models.py`: Farmer, Disease, Treatment, Vendor,
-  Diagnosis, and DiagnosisVendor models.
+  Product, VendorProduct, Diagnosis, and DiagnosisVendor models.
 - `agrigani_core/api/views.py`: REST endpoints and diagnosis orchestration.
 - `agrigani_core/api/serializers.py`: request and response validation.
 - `agrigani_core/api/storage_service.py`: local or object-storage uploads.
@@ -69,7 +69,8 @@ Weights and datasets are deliberately ignored by Git.
 6. FastAPI downloads the image and runs YOLO classification.
 7. Django maps the model label to the 22-class crop catalogue.
 8. Django stores the diagnosis, confidence, model version, and raw response.
-9. Up to five verified vendors in the same region are attached.
+9. Up to five verified regional vendors carrying a relevant in-stock product
+   are attached, together with the matching inventory listings.
 10. The API returns disease details, treatments, and vendor referrals.
 
 ## Data relationships
@@ -78,6 +79,10 @@ Weights and datasets are deliberately ignored by Git.
 User 1---* Farmer 1---* Diagnosis *---0..1 Disease 1---* Treatment
                               |
                               *---* Vendor (through DiagnosisVendor)
+                                       |
+                                       *---* Product (through VendorProduct)
+
+Treatment *---* Product
 ```
 
 ## Supported crops
@@ -88,4 +93,3 @@ User 1---* Farmer 1---* Diagnosis *---0..1 Disease 1---* Treatment
 - Tomato: 5 classes
 
 The complete class list is returned by `GET /model/info` on the ML service.
-

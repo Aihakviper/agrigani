@@ -2,6 +2,7 @@ from django.urls import path, include
 from rest_framework.routers import DefaultRouter
 from .views import (
     FarmerViewSet, DiseaseViewSet, VendorViewSet, DiagnosisViewSet,
+    ProductViewSet, VendorProductViewSet,
     health_check, login, me, password_reset_confirm,
     password_reset_request, register
 )
@@ -10,6 +11,8 @@ router = DefaultRouter()
 router.register(r'farmers', FarmerViewSet, basename='farmer')
 router.register(r'diseases', DiseaseViewSet, basename='disease')
 router.register(r'vendors', VendorViewSet, basename='vendor')
+router.register(r'products', ProductViewSet, basename='product')
+router.register(r'vendor-products', VendorProductViewSet, basename='vendor-product')
 router.register(r'diagnoses', DiagnosisViewSet, basename='diagnosis')
 
 urlpatterns = [

@@ -28,13 +28,29 @@ Authorization: Bearer <jwt>
 | --- | --- | --- |
 | `/farmers/` | JWT; owner-scoped | `region_code` |
 | `/diseases/` | Public | `category` |
-| `/vendors/` | Public | `region_code`, `vendor_type`, `is_verified` |
+| `/vendors/` | Public read-only | region, type, product, disease, delivery |
+| `/products/` | Public read-only | `disease`, `category`, `search` |
+| `/vendor-products/` | Public read-only | `region_code`, `disease`, `product` |
 | `/diagnoses/` | JWT; owner-scoped | farmer, disease, region, date |
 | `/diagnoses/statistics/` | Public | none |
 
-The disease and vendor endpoints currently use full model viewsets. This means
-their write operations are also public, which is a known security issue and
-must be changed before production.
+The vendor, product, and vendor-product endpoints reject public write methods.
+Vendor verification, products, treatment links, prices, and stock are managed
+through Django Admin. The disease endpoint still uses a full public model
+viewset and remains a known security issue.
+
+## Marketplace matching
+
+A diagnosis recommends at most five vendors. A vendor qualifies only when:
+
+- it is verified;
+- it is in the diagnosis region;
+- it has an active product linked to a treatment for the diagnosed disease;
+- the vendor listing is currently in stock.
+
+The diagnosis response includes `matched_products` for each recommended
+vendor, including price, currency, package size, quantity, delivery flag, and
+last price update.
 
 ## Submit diagnosis
 
@@ -97,4 +113,3 @@ Prediction request:
 Prediction response includes `disease_name`, `disease_confidence`,
 `is_healthy`, `severity`, top predictions, treatment fallback, and model
 version.
-

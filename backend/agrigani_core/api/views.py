@@ -21,14 +21,16 @@ from django.utils.dateparse import parse_date
 import jwt
 
 from agrigani_core.core.models import (
-    Farmer, Disease, Treatment, Vendor, Diagnosis, DiagnosisVendor
+    Diagnosis, DiagnosisVendor, Disease, Farmer, Product, Treatment,
+    Vendor, VendorProduct,
 )
 from .serializers import (
     FarmerSerializer, DiseaseSerializer, DiseaseListSerializer,
     TreatmentSerializer, VendorSerializer, DiagnosisSerializer,
     DiagnosisListSerializer, DiagnosisCreateSerializer,
     LoginSerializer, PasswordResetConfirmSerializer,
-    PasswordResetRequestSerializer, RegisterSerializer, UserSerializer
+    PasswordResetRequestSerializer, ProductSerializer, RegisterSerializer,
+    UserSerializer, VendorProductSerializer,
 )
 from .authentication import JWTAuthentication
 from .crop_catalog import get_canonical_crop_class_name, get_crop_catalog_entry
@@ -157,7 +159,7 @@ class FarmerViewSet(viewsets.ModelViewSet):
         
         if region_code:
             queryset = queryset.filter(region_code=region_code)
-        
+
         return queryset
 
     def perform_create(self, serializer):
@@ -203,18 +205,17 @@ class DiseaseViewSet(viewsets.ModelViewSet):
         return Response(serializer.data)
 
 
-class VendorViewSet(viewsets.ModelViewSet):
+class VendorViewSet(viewsets.ReadOnlyModelViewSet):
     """
-    ViewSet for managing vendors.
+    Public read-only directory of verified vendors and in-stock inventory.
     
     Endpoints:
     - GET /api/v1/vendors/ - List all vendors
-    - POST /api/v1/vendors/ - Create a new vendor
     - GET /api/v1/vendors/{id}/ - Retrieve a vendor
-    - PUT/PATCH /api/v1/vendors/{id}/ - Update a vendor
-    - DELETE /api/v1/vendors/{id}/ - Delete a vendor
+
+    Vendor and inventory writes are managed through Django Admin.
     """
-    queryset = Vendor.objects.all()
+    queryset = Vendor.objects.filter(is_verified=True)
     serializer_class = VendorSerializer
     permission_classes = [AllowAny]
     
@@ -223,13 +224,19 @@ class VendorViewSet(viewsets.ModelViewSet):
         Filter vendors by:
         - region_code
         - vendor_type
-        - is_verified
+        - product
+        - disease
+        - offers_delivery
         """
-        queryset = super().get_queryset()
+        queryset = super().get_queryset().prefetch_related(
+            'inventory__product__treatments__disease'
+        )
         
         region_code = self.request.query_params.get('region_code')
         vendor_type = self.request.query_params.get('vendor_type')
-        is_verified = self.request.query_params.get('is_verified')
+        product = self.request.query_params.get('product')
+        disease = self.request.query_params.get('disease')
+        offers_delivery = self.request.query_params.get('offers_delivery')
         
         if region_code:
             queryset = queryset.filter(region_code=region_code)
@@ -237,11 +244,79 @@ class VendorViewSet(viewsets.ModelViewSet):
         if vendor_type:
             queryset = queryset.filter(vendor_type=vendor_type.upper())
         
-        if is_verified is not None:
-            is_verified_bool = is_verified.lower() in ['true', '1', 'yes']
-            queryset = queryset.filter(is_verified=is_verified_bool)
-        
-        return queryset
+        if product:
+            queryset = queryset.filter(
+                inventory__product__name__icontains=product,
+                inventory__product__is_active=True,
+                inventory__in_stock=True,
+            )
+
+        if disease:
+            queryset = queryset.filter(
+                inventory__product__treatments__disease__name__icontains=disease,
+                inventory__product__is_active=True,
+                inventory__in_stock=True,
+            )
+
+        if offers_delivery is not None:
+            delivery = offers_delivery.lower() in ['true', '1', 'yes']
+            queryset = queryset.filter(
+                inventory__offers_delivery=delivery,
+                inventory__product__is_active=True,
+                inventory__in_stock=True,
+            )
+
+        return queryset.distinct()
+
+
+class ProductViewSet(viewsets.ReadOnlyModelViewSet):
+    """Public read-only treatment-product catalogue."""
+    serializer_class = ProductSerializer
+    permission_classes = [AllowAny]
+
+    def get_queryset(self):
+        queryset = Product.objects.filter(is_active=True).prefetch_related(
+            'treatments__disease'
+        )
+        disease = self.request.query_params.get('disease')
+        category = self.request.query_params.get('category')
+        search = self.request.query_params.get('search')
+        if disease:
+            queryset = queryset.filter(treatments__disease__name__icontains=disease)
+        if category:
+            queryset = queryset.filter(category=category.upper())
+        if search:
+            queryset = queryset.filter(
+                Q(name__icontains=search) | Q(active_ingredient__icontains=search)
+            )
+        return queryset.distinct()
+
+
+class VendorProductViewSet(viewsets.ReadOnlyModelViewSet):
+    """Public in-stock listings from verified vendors."""
+    serializer_class = VendorProductSerializer
+    permission_classes = [AllowAny]
+
+    def get_queryset(self):
+        queryset = VendorProduct.objects.filter(
+            vendor__is_verified=True,
+            product__is_active=True,
+            in_stock=True,
+        ).select_related('vendor', 'product').prefetch_related(
+            'product__treatments__disease'
+        )
+        region_code = self.request.query_params.get('region_code')
+        disease = self.request.query_params.get('disease')
+        product = self.request.query_params.get('product')
+        if region_code:
+            queryset = queryset.filter(vendor__region_code=region_code)
+        if disease:
+            queryset = queryset.filter(
+                product__treatments__disease__name__icontains=disease
+            )
+        if product:
+            queryset = queryset.filter(product__name__icontains=product)
+        return queryset.distinct()
 
 
 class DiagnosisViewSet(viewsets.ModelViewSet):
@@ -459,19 +534,27 @@ class DiagnosisViewSet(viewsets.ModelViewSet):
         return disease
     
     def _recommend_vendors(self, diagnosis, region_code):
-        """Find and link nearby vendors to the diagnosis."""
-        # Get vendors in the same region
+        """Link verified regional vendors carrying a relevant in-stock product."""
         vendors = Vendor.objects.filter(
             region_code=region_code,
-            is_verified=True
-        )[:5]  # Top 5 vendors
-        
-        # Link vendors to diagnosis
+            is_verified=True,
+            inventory__in_stock=True,
+            inventory__product__is_active=True,
+            inventory__product__treatments__disease=diagnosis.disease,
+        ).distinct().order_by('-rating', 'name')[:5]
+
         for vendor in vendors:
-            DiagnosisVendor.objects.create(
+            recommendation = DiagnosisVendor.objects.create(
                 diagnosis=diagnosis,
-                vendor=vendor
+                vendor=vendor,
             )
+            matches = VendorProduct.objects.filter(
+                vendor=vendor,
+                in_stock=True,
+                product__is_active=True,
+                product__treatments__disease=diagnosis.disease,
+            ).select_related('product').distinct().order_by('price')
+            recommendation.matched_products.set(matches)
     
     @action(detail=False, methods=['get'])
     def statistics(self, request):
