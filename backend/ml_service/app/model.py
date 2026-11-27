@@ -4,24 +4,47 @@ YOLOv8 disease prediction model handler.
 
 import logging
 import os
+import threading
 from pathlib import Path
-from typing import Dict
+from typing import Dict, Optional
 
+import cv2
+import numpy as np
+import torch
 from PIL import Image
 from ultralytics import YOLO
 
 logger = logging.getLogger(__name__)
 
 
+class UnsupportedImageError(ValueError):
+    """Raised when an uploaded image fails crop/quality/OOD validation."""
+
+
 class DiseasePredictor:
     """Runs crop disease prediction using a trained YOLOv8 classification model."""
+
+    MIN_DIMENSION = 64
+    MIN_STD = 12.0
+    MIN_LUMA = 15.0
+    MAX_LUMA = 248.0
+    MIN_SATURATION = 12.0
+    MIN_PLANT_FRACTION = 0.08
+    MIN_CENTROID_SIMILARITY = 0.60
+    MIN_CONFIDENCE = 0.50
 
     def __init__(self, model_path: str = None, class_names_path: str = None):
         self.project_root = Path(__file__).resolve().parents[3]
         self.model_path = self._resolve_model_path(model_path)
         self.class_names_path = class_names_path or str(self.project_root / "data" / "class_names.txt")
+        self.centroids_path = Path(__file__).resolve().parent / "class_centroids.npy"
         self.model = None
         self.class_names = []
+        self.class_centroids: Optional[np.ndarray] = None
+        self._last_embedding: Optional[torch.Tensor] = None
+        self._infer_lock = threading.Lock()
+        self._face_cascades = self._load_face_cascades()
+        self._hog = self._load_people_detector()
 
         self.treatments = {
             "Cashew anthracnose": {
@@ -186,15 +209,56 @@ class DiseasePredictor:
 
         return str(candidates[0])
 
+    def _load_face_cascades(self):
+        cascades_dir = Path(getattr(cv2.data, "haarcascades", ""))
+        loaded = []
+        for filename in (
+            "haarcascade_frontalface_default.xml",
+            "haarcascade_frontalface_alt2.xml",
+        ):
+            path = cascades_dir / filename
+            if path.exists():
+                detector = cv2.CascadeClassifier(str(path))
+                if not detector.empty():
+                    loaded.append(detector)
+        return loaded
+
+    def _load_people_detector(self):
+        hog = cv2.HOGDescriptor()
+        hog.setSVMDetector(cv2.HOGDescriptor_getDefaultPeopleDetector())
+        return hog
+
     def load_model(self):
-        """Load trained YOLOv8 model."""
+        """Load trained YOLOv8 model and class centroids."""
         if not os.path.exists(self.model_path):
             logger.error("YOLOv8 model file not found: %s", self.model_path)
             self.model = None
             return
 
         self.model = YOLO(self.model_path)
+        self._register_embedding_hook()
+        self._load_centroids()
         logger.info("YOLOv8 model loaded from %s", self.model_path)
+
+    def _register_embedding_hook(self):
+        """Capture penultimate 1280-dim embeddings for OOD rejection."""
+        try:
+            head = self.model.model.model[-1]
+            linear = getattr(head, "linear", None)
+            if linear is not None:
+                def _hook(_module, inputs, _output):
+                    self._last_embedding = inputs[0].detach()
+                linear.register_forward_hook(_hook)
+        except Exception as exc:
+            logger.warning("Could not attach OOD embedding hook: %s", exc)
+
+    def _load_centroids(self):
+        if self.centroids_path.exists():
+            arr = np.load(self.centroids_path)
+            if arr.ndim == 2 and arr.shape[0] > 0:
+                norms = np.linalg.norm(arr, axis=1, keepdims=True) + 1e-12
+                self.class_centroids = (arr / norms).astype(np.float32)
+                logger.info("Loaded OOD class centroids from %s", self.centroids_path)
 
     def load_class_names(self):
         """Load class names from the YOLO model, class file, or fallback dataset names."""
@@ -225,16 +289,135 @@ class DiseasePredictor:
             "Tomato_verticulium_wilt",
         ]
 
+    def _validate_image_content(self, rgb: Image.Image) -> None:
+        """Reject images that are blank, low-quality, contain humans, or lack crop foliage."""
+        width, height = rgb.size
+        if min(width, height) < self.MIN_DIMENSION:
+            raise UnsupportedImageError(
+                "Image resolution is too small. Please upload a clearer photo of the crop."
+            )
+
+        sample = rgb.resize((224, 224))
+        arr = np.asarray(sample)
+        if float(arr.std()) < self.MIN_STD:
+            raise UnsupportedImageError(
+                "The uploaded image appears blank or lacks visual detail. Please upload a clear crop photo."
+            )
+
+        hsv = cv2.cvtColor(arr, cv2.COLOR_RGB2HSV)
+        hue, sat, val = hsv[:, :, 0], hsv[:, :, 1], hsv[:, :, 2]
+        if float(val.mean()) < self.MIN_LUMA or float(val.mean()) > self.MAX_LUMA:
+            raise UnsupportedImageError(
+                "The image is too dark or overexposed. Please take a well-lit photo of the crop."
+            )
+        if float(sat.mean()) < self.MIN_SATURATION:
+            raise UnsupportedImageError(
+                "No natural crop color detected. Please upload a color photo of cashew, cassava, maize, or tomato."
+            )
+
+        plant_fraction = float(
+            ((hue >= 12) & (hue <= 88) & (sat >= 22) & (val >= 22)).mean()
+        )
+        self._check_human_content(rgb, arr, hsv, plant_fraction)
+
+        if plant_fraction < self.MIN_PLANT_FRACTION:
+            raise UnsupportedImageError(
+                "No crop foliage or plant tissue detected. Please upload a close-up photo of cashew, cassava, maize, or tomato."
+            )
+
+    def _check_human_content(
+        self,
+        rgb: Image.Image,
+        arr_224: np.ndarray,
+        hsv_224: np.ndarray,
+        plant_fraction: float,
+    ) -> None:
+        """Reject photos of human faces or people rather than crop plants."""
+        width, height = rgb.size
+        scale = min(1.0, 320.0 / max(width, height))
+        resized = rgb.resize((max(64, int(width * scale)), max(64, int(height * scale))))
+        arr = np.asarray(resized)
+        gray = cv2.cvtColor(arr, cv2.COLOR_RGB2GRAY)
+        ycrcb = cv2.cvtColor(arr, cv2.COLOR_RGB2YCrCb)
+        hsv = cv2.cvtColor(arr, cv2.COLOR_RGB2HSV)
+
+        for detector in self._face_cascades:
+            faces = detector.detectMultiScale(
+                gray, scaleFactor=1.15, minNeighbors=7, minSize=(32, 32)
+            )
+            for (x, y, fw, fh) in faces:
+                roi_y = ycrcb[y : y + fh, x : x + fw]
+                roi_h = hsv[y : y + fh, x : x + fw]
+                skin = float(
+                    ((roi_y[:, :, 1] >= 133) & (roi_y[:, :, 1] <= 178)
+                     & (roi_y[:, :, 2] >= 77) & (roi_y[:, :, 2] <= 129)).mean()
+                )
+                green = float(
+                    ((roi_h[:, :, 0] >= 28) & (roi_h[:, :, 0] <= 90)
+                     & (roi_h[:, :, 1] >= 35)).mean()
+                )
+                if skin >= 0.25 and green < 0.25:
+                    raise UnsupportedImageError(
+                        "Human faces or portraits are not supported. Please upload a photo of a crop plant (cashew, cassava, maize, or tomato)."
+                    )
+
+        if self._hog is not None and plant_fraction < 0.35:
+            _, weights = self._hog.detectMultiScale(
+                arr_224, winStride=(8, 8), padding=(4, 4), scale=1.05
+            )
+            if len(weights) > 0 and float(max(weights)) > 0.6:
+                raise UnsupportedImageError(
+                    "The uploaded image appears to show a person rather than a crop leaf or fruit. Please upload a close-up plant photo."
+                )
+
+        ycrcb_224 = cv2.cvtColor(arr_224, cv2.COLOR_RGB2YCrCb)
+        skin_fraction = float(
+            ((ycrcb_224[:, :, 1] >= 133) & (ycrcb_224[:, :, 1] <= 178)
+             & (ycrcb_224[:, :, 2] >= 77) & (ycrcb_224[:, :, 2] <= 129)).mean()
+        )
+        if skin_fraction > 0.35 and plant_fraction < 0.15:
+            raise UnsupportedImageError(
+                "The uploaded image does not appear to be a crop plant. Please upload a close-up photo of cashew, cassava, maize, or tomato."
+            )
+
+    def _check_ood_and_confidence(self, top_confidence: float) -> None:
+        """Reject inputs whose deep features or softmax confidence fall outside trained crops."""
+        if self.class_centroids is not None and self._last_embedding is not None:
+            emb = self._last_embedding[0].detach().cpu().numpy().astype(np.float32)
+            emb_norm = emb / (float(np.linalg.norm(emb)) + 1e-12)
+            max_similarity = float(np.max(self.class_centroids @ emb_norm))
+            if max_similarity < self.MIN_CENTROID_SIMILARITY:
+                logger.info(
+                    "OOD rejection: max_centroid_similarity=%.3f (< %.3f)",
+                    max_similarity,
+                    self.MIN_CENTROID_SIMILARITY,
+                )
+                raise UnsupportedImageError(
+                    "This image does not match any supported crop (cashew, cassava, maize, or tomato). Please upload a clear close-up photo of the affected plant."
+                )
+
+        if top_confidence < self.MIN_CONFIDENCE:
+            raise UnsupportedImageError(
+                "Could not identify a supported crop condition with sufficient confidence. Please upload a clearer, well-lit close-up photo."
+            )
+
     def predict(self, image: Image.Image, top_k: int = 5) -> Dict:
         """Predict disease from a PIL image."""
         if self.model is None:
             raise RuntimeError(f"YOLOv8 model is not loaded. Expected weights at {self.model_path}")
 
-        results = self.model(image.convert("RGB"), verbose=False)
-        probs = results[0].probs
+        rgb = image.convert("RGB")
+        self._validate_image_content(rgb)
 
-        top_class_idx = int(probs.top1)
-        top_confidence = float(probs.top1conf)
+        with self._infer_lock:
+            self._last_embedding = None
+            results = self.model(rgb, verbose=False)
+            probs = results[0].probs
+
+            top_class_idx = int(probs.top1)
+            top_confidence = float(probs.top1conf)
+            self._check_ood_and_confidence(top_confidence)
+
         disease_name = self._class_name(top_class_idx)
 
         top_predictions = []

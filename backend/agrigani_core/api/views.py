@@ -35,7 +35,7 @@ from .serializers import (
 from .authentication import JWTAuthentication
 from .crop_catalog import get_canonical_crop_class_name, get_crop_catalog_entry
 from .storage_service import ObjectStorageService
-from .ml_service import MLServiceClient, MockMLServiceClient
+from .ml_service import MLRejectedImageError, MLServiceClient, MockMLServiceClient
 
 
 logger = logging.getLogger(__name__)
@@ -447,6 +447,12 @@ class DiagnosisViewSet(viewsets.ModelViewSet):
             response_serializer = DiagnosisSerializer(diagnosis)
             return Response(response_serializer.data, status=status.HTTP_201_CREATED)
             
+        except MLRejectedImageError as exc:
+            logger.info("Diagnosis image rejected: %s", exc)
+            return Response(
+                {'error': str(exc)},
+                status=status.HTTP_400_BAD_REQUEST
+            )
         except Exception as e:
             logger.exception("Diagnosis creation failed")
             return Response(

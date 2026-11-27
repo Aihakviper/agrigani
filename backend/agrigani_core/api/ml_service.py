@@ -10,6 +10,10 @@ from typing import Dict, Optional
 from .crop_catalog import get_crop_catalog_entry
 
 
+class MLRejectedImageError(ValueError):
+    """Raised when the ML service rejects an image as unsupported or unclear."""
+
+
 class MLServiceClient:
     """
     Client for FastAPI ML Service.
@@ -58,8 +62,23 @@ class MLServiceClient:
                 timeout=self.timeout
             )
             
+            if response.status_code in (400, 422):
+                detail = None
+                try:
+                    payload = response.json()
+                    if isinstance(payload, dict):
+                        detail = payload.get("detail") or payload.get("error")
+                except ValueError:
+                    detail = None
+                raise MLRejectedImageError(
+                    detail or "Uploaded image is not a supported crop photo."
+                )
+
             response.raise_for_status()
             return response.json()
+
+        except MLRejectedImageError:
+            raise
             
         except requests.exceptions.ConnectionError:
             raise Exception(

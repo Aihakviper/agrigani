@@ -9,10 +9,10 @@ from typing import Optional, Dict, List
 import logging
 
 try:
-    from .model import DiseasePredictor
+    from .model import DiseasePredictor, UnsupportedImageError
     from .utils import download_image
 except ImportError:
-    from model import DiseasePredictor
+    from model import DiseasePredictor, UnsupportedImageError
     from utils import download_image
 
 # Setup logging
@@ -144,6 +144,9 @@ async def predict_disease(request: PredictionRequest):
         
         return response
         
+    except UnsupportedImageError as exc:
+        logger.warning("Rejected unsupported image: %s", exc)
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
     except Exception as e:
         logger.error(f" Prediction error: {str(e)}")
         raise HTTPException(status_code=500, detail=f"Prediction failed: {str(e)}")

@@ -15,6 +15,8 @@
   function message(data) {
     if (typeof data === 'string') return data;
     if (Array.isArray(data)) return data.map(message).join(' ');
+    if (data && typeof data.error === 'string') return data.error;
+    if (data && typeof data.detail === 'string') return data.detail;
     return Object.entries(data || {}).map(([key, value]) => `${key}: ${message(value)}`).join(' ');
   }
   async function request(path, options = {}) {

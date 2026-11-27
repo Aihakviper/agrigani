@@ -9,6 +9,7 @@ from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
+from agrigani_core.api.ml_service import MLRejectedImageError
 from agrigani_core.core.models import Diagnosis, Farmer
 
 
@@ -52,6 +53,18 @@ class DiagnosisFlowTests(TestCase):
             ml.return_value.health_check.return_value = False
             result = self.client.post('/api/v1/diagnoses/', {'farmer_id': self.farmer_id, 'image': self.image()}, format='multipart')
         self.assertEqual(result.status_code, 500)
+        self.assertEqual(Diagnosis.objects.count(), 0)
+
+    def test_rejected_non_crop_image_returns_400_without_saving_record(self):
+        with patch('agrigani_core.api.views.MLServiceClient') as ml, patch('agrigani_core.api.views.ObjectStorageService') as storage:
+            ml.return_value.health_check.return_value = True
+            ml.return_value.predict_disease.side_effect = MLRejectedImageError(
+                'Human faces or portraits are not supported.'
+            )
+            storage.return_value.upload_image.return_value = '/media/human.png'
+            result = self.client.post('/api/v1/diagnoses/', {'farmer_id': self.farmer_id, 'image': self.image()}, format='multipart')
+        self.assertEqual(result.status_code, 400)
+        self.assertEqual(result.data['error'], 'Human faces or portraits are not supported.')
         self.assertEqual(Diagnosis.objects.count(), 0)
 
     def test_other_account_cannot_use_farmer_or_view_records(self):
