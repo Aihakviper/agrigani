@@ -166,7 +166,7 @@ class FarmerViewSet(viewsets.ModelViewSet):
         serializer.save(user=self.request.user)
 
 
-class DiseaseViewSet(viewsets.ModelViewSet):
+class DiseaseViewSet(viewsets.ReadOnlyModelViewSet):
     """
     ViewSet for managing diseases.
     
@@ -188,7 +188,7 @@ class DiseaseViewSet(viewsets.ModelViewSet):
     
     def get_queryset(self):
         """Filter diseases by category if provided."""
-        queryset = super().get_queryset()
+        queryset = super().get_queryset().prefetch_related('treatments')
         category = self.request.query_params.get('category')
         
         if category:
@@ -343,10 +343,6 @@ class DiagnosisViewSet(viewsets.ModelViewSet):
             return DiagnosisListSerializer
         return DiagnosisSerializer
 
-    def get_permissions(self):
-        if self.action == 'statistics':
-            return [AllowAny()]
-        return super().get_permissions()
     
     def get_queryset(self):
         """
@@ -411,9 +407,8 @@ class DiagnosisViewSet(viewsets.ModelViewSet):
         
         validated_data = serializer.validated_data
         
+        farmer = get_object_or_404(Farmer, id=validated_data['farmer_id'], user=request.user)
         try:
-            # Step 1: Get farmer
-            farmer = get_object_or_404(Farmer, id=validated_data['farmer_id'], user=request.user)
             
             # Step 2: Upload image to object storage
             storage_service = ObjectStorageService()
@@ -559,14 +554,15 @@ class DiagnosisViewSet(viewsets.ModelViewSet):
     @action(detail=False, methods=['get'])
     def statistics(self, request):
         """Get diagnosis statistics."""
-        total_diagnoses = Diagnosis.objects.count()
+        diagnoses = self.get_queryset()
+        total_diagnoses = diagnoses.count()
         
         # Group by disease
         diseases = Disease.objects.all()
         disease_stats = []
         
         for disease in diseases:
-            count = Diagnosis.objects.filter(disease=disease).count()
+            count = diagnoses.filter(disease=disease).count()
             if count > 0:
                 disease_stats.append({
                     'disease': disease.name,
@@ -577,7 +573,7 @@ class DiagnosisViewSet(viewsets.ModelViewSet):
         disease_stats = sorted(disease_stats, key=lambda x: x['count'], reverse=True)
         
         recent_diagnoses = DiagnosisListSerializer(
-            Diagnosis.objects.select_related('farmer', 'disease')[:5],
+            diagnoses.select_related('farmer', 'disease')[:5],
             many=True
         ).data
 

@@ -24,12 +24,9 @@ YOLOv8 22-class classifier
 
 ### Frontend
 
-The client is static HTML, Bootstrap, CSS, and JavaScript under `frontend/`.
+The client is static HTML, CSS, and JavaScript under `frontend/`.
 It provides authentication, farmer management, diagnosis upload, history,
-disease information, and vendor-directory screens.
-
-The current frontend files contain unresolved Git conflict markers. See
-[Known issues](KNOWN_ISSUES.md) before editing or deploying them.
+disease library, and verified vendor-directory screens wired to the Django API.
 
 ### Django API
 

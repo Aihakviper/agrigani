@@ -1,0 +1,74 @@
+from datetime import datetime, timedelta, timezone
+from io import BytesIO
+from unittest.mock import patch
+
+import jwt
+from PIL import Image
+from django.conf import settings
+from django.contrib.auth import get_user_model
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import TestCase, override_settings
+from rest_framework.test import APIClient
+from agrigani_core.core.models import Diagnosis, Farmer
+
+
+@override_settings(ENABLE_MOCK_ML_FALLBACK=False)
+class DiagnosisFlowTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        response = self.client.post('/api/v1/auth/register/', {'username': 'farmer', 'password': 'test-pass-123'}, format='json')
+        self.assertEqual(response.status_code, 201)
+        login = self.client.post('/api/v1/auth/login/', {'username': 'farmer', 'password': 'test-pass-123'}, format='json')
+        self.assertEqual(login.status_code, 200)
+        self.client.credentials(HTTP_AUTHORIZATION='Bearer ' + login.data['token'])
+        profile = self.client.post('/api/v1/farmers/', {'full_name': 'Test Farmer', 'phone_number': '08011111111', 'location': 'Kaduna', 'region_code': 'NG-KD'}, format='json')
+        self.assertEqual(profile.status_code, 201)
+        self.farmer_id = profile.data['id']
+
+    def image(self):
+        data = BytesIO()
+        Image.new('RGB', (10, 10), 'green').save(data, format='PNG')
+        return SimpleUploadedFile('crop.png', data.getvalue(), content_type='image/png')
+
+    def test_create_read_history_and_delete(self):
+        with patch('agrigani_core.api.views.MLServiceClient') as ml, patch('agrigani_core.api.views.ObjectStorageService') as storage:
+            ml.return_value.health_check.return_value = True
+            ml.return_value.predict_disease.return_value = {'disease_name': 'Maize leaf blight', 'disease_confidence': .91, 'ml_model_version': 'test-real-contract'}
+            storage.return_value.upload_image.return_value = '/media/crop.png'
+            result = self.client.post('/api/v1/diagnoses/', {'farmer_id': self.farmer_id, 'image': self.image()}, format='multipart')
+        self.assertEqual(result.status_code, 201, result.data)
+        self.assertEqual(float(result.data['confidence_score']), 91)
+        self.assertIn('treatments', result.data['disease_details'])
+        self.assertIn('recommended_vendors', result.data)
+        diagnosis_id = result.data['id']
+        history = self.client.get('/api/v1/diagnoses/').data
+        self.assertEqual(history['count'], 1)
+        self.assertEqual(self.client.get(f'/api/v1/diagnoses/{diagnosis_id}/').status_code, 200)
+        self.assertEqual(self.client.delete(f'/api/v1/diagnoses/{diagnosis_id}/').status_code, 204)
+        self.assertEqual(Diagnosis.objects.count(), 0)
+
+    def test_ml_failure_does_not_create_fake_record(self):
+        with patch('agrigani_core.api.views.MLServiceClient') as ml, patch('agrigani_core.api.views.ObjectStorageService'):
+            ml.return_value.health_check.return_value = False
+            result = self.client.post('/api/v1/diagnoses/', {'farmer_id': self.farmer_id, 'image': self.image()}, format='multipart')
+        self.assertEqual(result.status_code, 500)
+        self.assertEqual(Diagnosis.objects.count(), 0)
+
+    def test_other_account_cannot_use_farmer_or_view_records(self):
+        other = get_user_model().objects.create_user('other', password='test-pass-456')
+        farmer = Farmer.objects.create(user=other, full_name='Other', phone_number='08022222222', location='Kano', region_code='NG-KN')
+        record = Diagnosis.objects.create(farmer=farmer, image_url='/media/other.png', confidence_score=80, location='Kano', region_code='NG-KN')
+        self.assertEqual(self.client.get('/api/v1/diagnoses/').data['count'], 0)
+        self.assertEqual(self.client.get('/api/v1/diagnoses/statistics/').data['total_diagnoses'], 0)
+        self.assertEqual(self.client.get(f'/api/v1/diagnoses/{record.id}/').status_code, 404)
+        self.assertEqual(self.client.delete(f'/api/v1/diagnoses/{record.id}/').status_code, 404)
+        result = self.client.post('/api/v1/diagnoses/', {'farmer_id': farmer.id, 'image': self.image()}, format='multipart')
+        self.assertEqual(result.status_code, 404)
+
+    def test_missing_and_expired_tokens(self):
+        self.client.credentials()
+        for path in ['farmers/', 'diagnoses/', 'diagnoses/statistics/']:
+            self.assertEqual(self.client.get('/api/v1/' + path).status_code, 401)
+        token = jwt.encode({'user_id': 1, 'exp': datetime.now(timezone.utc) - timedelta(seconds=1)}, settings.SECRET_KEY, algorithm='HS256')
+        self.client.credentials(HTTP_AUTHORIZATION='Bearer ' + token)
+        self.assertEqual(self.client.get('/api/v1/diagnoses/').status_code, 401)

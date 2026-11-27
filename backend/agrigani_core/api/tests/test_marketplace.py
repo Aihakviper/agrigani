@@ -114,6 +114,42 @@ class MarketplaceApiTests(TestCase):
             405,
         )
 
+    def test_disease_api_is_public_read_only(self):
+        list_response = self.client.get(reverse('disease-list'))
+        self.assertEqual(list_response.status_code, 200)
+        self.assertEqual(len(list_response.data['results']), 2)
+
+        detail_response = self.client.get(reverse('disease-detail', args=[self.disease.id]))
+        self.assertEqual(detail_response.status_code, 200)
+        self.assertEqual(detail_response.data['name'], self.disease.name)
+
+        treatments_response = self.client.get(
+            reverse('disease-treatments', args=[self.disease.id])
+        )
+        self.assertEqual(treatments_response.status_code, 200)
+        self.assertEqual(len(treatments_response.data), 1)
+
+        self.assertEqual(
+            self.client.post(
+                reverse('disease-list'),
+                {'name': 'Injected Disease', 'description': 'x', 'symptoms': 'y'},
+                format='json',
+            ).status_code,
+            405,
+        )
+        self.assertEqual(
+            self.client.patch(
+                reverse('disease-detail', args=[self.disease.id]),
+                {'name': 'Tampered'},
+                format='json',
+            ).status_code,
+            405,
+        )
+        self.assertEqual(
+            self.client.delete(reverse('disease-detail', args=[self.disease.id])).status_code,
+            405,
+        )
+
     def test_vendor_disease_filter_requires_relevant_in_stock_inventory(self):
         response = self.client.get(reverse('vendor-list'), {'disease': self.disease.name})
         self.assertEqual(len(response.data['results']), 1)

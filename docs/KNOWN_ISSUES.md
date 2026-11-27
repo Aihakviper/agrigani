@@ -1,24 +1,14 @@
 # Known Issues and Roadmap
 
-## P0: blocks a reliable release
+## Resolved in current branch
 
-### Frontend conflict markers
-
-Twelve frontend files contain committed conflict markers and duplicate
-implementations. The remote `Frontend` branch has the same problem and has no
-unique commits beyond `main`.
-
-Required action: create a new cleanup branch from `mvp-development`, choose the
-intended implementation in each file, preserve current API/auth behaviour, and
-perform browser smoke tests.
-
-### Public disease writes
-
-`DiseaseViewSet` remains a full `ModelViewSet` with `AllowAny`. Anonymous
-callers can potentially create, edit, or delete disease and treatment records.
-
-Vendor, product, and inventory APIs are now public read-only. Their writes are
-managed through Django Admin.
+- Frontend conflict markers were removed and the AgriSight UI from `main`
+  (`4e5e5ad6`) is integrated with the Django REST API (`index.html`,
+  `diagnose.html`, `history.html`, `diseases.html`, `vendors.html`, `login.html`).
+- `DiseaseViewSet`, `VendorViewSet`, `ProductViewSet`, and `VendorProductViewSet`
+  are public read-only; writes are managed through Django Admin.
+- `DiagnosisViewSet.statistics` requires JWT authentication and is scoped to the
+  authenticated user's diagnoses.
 
 ## P1: MVP reliability
 

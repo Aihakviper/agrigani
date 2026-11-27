@@ -27,17 +27,16 @@ Authorization: Bearer <jwt>
 | Resource | Access | Filters |
 | --- | --- | --- |
 | `/farmers/` | JWT; owner-scoped | `region_code` |
-| `/diseases/` | Public | `category` |
+| `/diseases/` | Public read-only | `category`, `search` |
 | `/vendors/` | Public read-only | region, type, product, disease, delivery |
 | `/products/` | Public read-only | `disease`, `category`, `search` |
 | `/vendor-products/` | Public read-only | `region_code`, `disease`, `product` |
 | `/diagnoses/` | JWT; owner-scoped | farmer, disease, region, date |
-| `/diagnoses/statistics/` | Public | none |
+| `/diagnoses/statistics/` | JWT; owner-scoped | farmer, disease, region, date |
 
-The vendor, product, and vendor-product endpoints reject public write methods.
-Vendor verification, products, treatment links, prices, and stock are managed
-through Django Admin. The disease endpoint still uses a full public model
-viewset and remains a known security issue.
+The disease, vendor, product, and vendor-product endpoints reject public write
+methods. Diseases, treatments, vendor verification, products, treatment links,
+prices, and stock are managed through Django Admin.
 
 ## Marketplace matching
 

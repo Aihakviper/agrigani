@@ -16,8 +16,8 @@ referrals.
 - Maize accuracy: **85.75%**.
 - Tomato accuracy: **77.14%**.
 - JWT authentication and farmer-scoped diagnosis history are implemented.
-- The frontend currently contains unresolved merge markers and must be cleaned
-  before it is treated as release-ready.
+- The updated frontend supports sign-in, farmer profiles, authenticated diagnosis,
+  and saved history. See `frontend/README.md` for setup and verification.
 - The vendor feature is currently a regional directory/referral system, not a
   transactional marketplace.
 
@@ -75,7 +75,7 @@ cd backend\ml_service
 py -3.11 -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8001
 ```
 
-Serve the frontend only after resolving the documented conflict markers:
+Serve the frontend:
 
 ```powershell
 cd frontend
@@ -95,4 +95,3 @@ py -3.11 -m http.server 5500
 Predictions are decision support, not confirmed diagnoses. Users should inspect
 multiple plants and consult an agricultural extension professional before
 applying pesticides or removing crops.
-
