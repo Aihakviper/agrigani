@@ -4,6 +4,7 @@ Django settings for AgriGani Core project.
 
 import os
 from pathlib import Path
+from .database import build_database_config
 from dotenv import load_dotenv
 
 load_dotenv(override=True)
@@ -68,17 +69,7 @@ WSGI_APPLICATION = 'config.wsgi.application'
 
 # Database
 DATABASES = {
-    # 'default': {
-    #     'ENGINE': 'django.db.backends.postgresql',
-    #     'NAME': os.getenv('DB_NAME', 'agrigani_db'),
-    #     'USER': os.getenv('DB_USER', 'postgres')
-    #     'PASSWORD': os.getenv('DB_PASSWORD', 'postgres'),
-    #     'HOST': os.getenv('DB_HOST', 'localhost'),
-    #     'PORT': os.getenv('DB_PORT', '5432'),
-    'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
-    }
+    'default': build_database_config(BASE_DIR),
 }
 
 
