@@ -242,9 +242,10 @@ class DiagnosisSerializer(serializers.ModelSerializer):
             'disease_details', 'image_url', 'confidence_score',
             'location', 'region_code', 'latitude', 'longitude',
             'ml_model_version', 'raw_ml_response', 'notes',
+            'feedback_status', 'feedback_notes', 'feedback_at',
             'recommended_vendors', 'created_at'
         ]
-        read_only_fields = ['id', 'created_at', 'raw_ml_response']
+        read_only_fields = ['id', 'created_at', 'raw_ml_response', 'feedback_status', 'feedback_notes', 'feedback_at']
 
 
 class DiagnosisListSerializer(serializers.ModelSerializer):
@@ -363,3 +364,19 @@ class VendorInquirySerializer(serializers.ModelSerializer):
             'channel', 'source', 'region_code', 'created_at',
         ]
         read_only_fields = fields
+
+
+
+class DiagnosisFeedbackSerializer(serializers.Serializer):
+    """Validates field accuracy feedback submitted by a farmer or extension agent."""
+
+    feedback_status = serializers.ChoiceField(
+        choices=[c[0] for c in Diagnosis.FEEDBACK_CHOICES],
+        required=True,
+    )
+    feedback_notes = serializers.CharField(
+        required=False,
+        allow_blank=True,
+        max_length=1000,
+        default='',
+    )

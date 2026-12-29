@@ -17,7 +17,7 @@ class Farmer(models.Model):
         ('F', 'Female'),
         ('O', 'Other'),
     ]
-    
+
     full_name = models.CharField(max_length=255)
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -33,15 +33,15 @@ class Farmer(models.Model):
     region_code = models.CharField(max_length=50, help_text="e.g., NG-KD (Kaduna), NG-KN (Kano)")
     gender = models.CharField(max_length=1, choices=GENDER_CHOICES, blank=True)
     farm_size_hectares = models.DecimalField(
-        max_digits=10, 
-        decimal_places=2, 
-        blank=True, 
+        max_digits=10,
+        decimal_places=2,
+        blank=True,
         null=True,
         help_text="Farm size in hectares"
     )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
-    
+
     class Meta:
         db_table = 'farmers'
         ordering = ['-created_at']
@@ -49,7 +49,7 @@ class Farmer(models.Model):
             models.Index(fields=['phone_number']),
             models.Index(fields=['region_code']),
         ]
-    
+
     def __str__(self):
         return f"{self.full_name} ({self.phone_number})"
 
@@ -62,7 +62,7 @@ class Disease(models.Model):
         ('CROP', 'Crop Disease'),
         ('LIVESTOCK', 'Livestock Disease'),
     ]
-    
+
     name = models.CharField(max_length=255, unique=True)
     scientific_name = models.CharField(max_length=255, blank=True)
     category = models.CharField(max_length=20, choices=CATEGORY_CHOICES, default='CROP')
@@ -77,7 +77,7 @@ class Disease(models.Model):
     )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
-    
+
     class Meta:
         db_table = 'diseases'
         ordering = ['name']
@@ -85,7 +85,7 @@ class Disease(models.Model):
             models.Index(fields=['category']),
             models.Index(fields=['name']),
         ]
-    
+
     def __str__(self):
         return f"{self.name} ({self.category})"
 
@@ -109,11 +109,11 @@ class Treatment(models.Model):
     )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
-    
+
     class Meta:
         db_table = 'treatments'
         ordering = ['-effectiveness_rating']
-    
+
     def __str__(self):
         return f"{self.medicine_name} for {self.disease.name}"
 
@@ -127,7 +127,7 @@ class Vendor(models.Model):
         ('VET_CLINIC', 'Veterinary Clinic'),
         ('PHARMACY', 'Agricultural Pharmacy'),
     ]
-    
+
     name = models.CharField(max_length=255)
     vendor_type = models.CharField(max_length=20, choices=VENDOR_TYPE_CHOICES)
     phone_number = models.CharField(max_length=20)
@@ -139,15 +139,15 @@ class Vendor(models.Model):
     longitude = models.DecimalField(max_digits=9, decimal_places=6, blank=True, null=True)
     is_verified = models.BooleanField(default=False)
     rating = models.DecimalField(
-        max_digits=3, 
-        decimal_places=2, 
-        blank=True, 
+        max_digits=3,
+        decimal_places=2,
+        blank=True,
         null=True,
         validators=[MinValueValidator(0.0), MaxValueValidator(5.0)]
     )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
-    
+
     class Meta:
         db_table = 'vendors'
         ordering = ['-is_verified', '-rating']
@@ -155,7 +155,7 @@ class Vendor(models.Model):
             models.Index(fields=['region_code']),
             models.Index(fields=['vendor_type']),
         ]
-    
+
     def __str__(self):
         return f"{self.name} ({self.vendor_type})"
 
@@ -232,7 +232,7 @@ class Diagnosis(models.Model):
     disease = models.ForeignKey(Disease, on_delete=models.SET_NULL, null=True, related_name='diagnoses')
     image_url = models.URLField(max_length=500)
     confidence_score = models.DecimalField(
-        max_digits=5, 
+        max_digits=5,
         decimal_places=2,
         validators=[MinValueValidator(0.0), MaxValueValidator(100.0)],
         help_text="ML model confidence (0-100)"
@@ -243,9 +243,24 @@ class Diagnosis(models.Model):
     longitude = models.DecimalField(max_digits=9, decimal_places=6, blank=True, null=True)
     ml_model_version = models.CharField(max_length=50, default='v1.0')
     raw_ml_response = models.JSONField(blank=True, null=True, help_text="Full ML service response")
+    FEEDBACK_CHOICES = [
+        ('CONFIRMED', 'Confirmed Accurate'),
+        ('INCORRECT', 'Reported Incorrect'),
+        ('UNCERTAIN', 'Needs Review'),
+    ]
+
     notes = models.TextField(blank=True)
+    feedback_status = models.CharField(
+        max_length=20,
+        choices=FEEDBACK_CHOICES,
+        blank=True,
+        default='',
+        help_text="Field confirmation from farmer or extension agent",
+    )
+    feedback_notes = models.TextField(blank=True, default='')
+    feedback_at = models.DateTimeField(blank=True, null=True)
     created_at = models.DateTimeField(auto_now_add=True)
-    
+
     class Meta:
         db_table = 'diagnoses'
         ordering = ['-created_at']
@@ -255,7 +270,7 @@ class Diagnosis(models.Model):
             models.Index(fields=['region_code']),
             models.Index(fields=['created_at']),
         ]
-    
+
     def __str__(self):
         return f"Diagnosis #{self.id} - {self.disease.name if self.disease else 'Unknown'} ({self.confidence_score}%)"
 
@@ -272,19 +287,19 @@ class DiagnosisVendor(models.Model):
         blank=True,
     )
     distance_km = models.DecimalField(
-        max_digits=6, 
-        decimal_places=2, 
-        blank=True, 
+        max_digits=6,
+        decimal_places=2,
+        blank=True,
         null=True,
         help_text="Distance from farmer to vendor"
     )
     created_at = models.DateTimeField(auto_now_add=True)
-    
+
     class Meta:
         db_table = 'diagnosis_vendors'
         unique_together = ['diagnosis', 'vendor']
         ordering = ['distance_km']
-    
+
     def __str__(self):
         return f"Diagnosis #{self.diagnosis.id} -> {self.vendor.name}"
 

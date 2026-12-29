@@ -48,6 +48,16 @@ class DiagnosisFlowTests(TestCase):
         self.assertEqual(stats['total_diagnoses'], 1)
         self.assertEqual(stats['disease_breakdown'], [{'disease': 'Maize leaf blight', 'count': 1}])
         self.assertEqual(self.client.get(f'/api/v1/diagnoses/{diagnosis_id}/').status_code, 200)
+        fb = self.client.post(
+            f'/api/v1/diagnoses/{diagnosis_id}/feedback/',
+            {'feedback_status': 'INCORRECT', 'feedback_notes': 'Actually early blight'},
+            format='json',
+        )
+        self.assertEqual(fb.status_code, 200)
+        self.assertEqual(fb.data['feedback_status'], 'INCORRECT')
+        detail = self.client.get(f'/api/v1/diagnoses/{diagnosis_id}/').data
+        self.assertEqual(detail['feedback_status'], 'INCORRECT')
+        self.assertEqual(detail['feedback_notes'], 'Actually early blight')
         self.assertEqual(self.client.delete(f'/api/v1/diagnoses/{diagnosis_id}/').status_code, 204)
         self.assertEqual(Diagnosis.objects.count(), 0)
 

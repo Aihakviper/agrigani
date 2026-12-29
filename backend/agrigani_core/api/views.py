@@ -16,6 +16,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.tokens import default_token_generator
 from django.db.models import Count, Prefetch, Q
 from django.shortcuts import get_object_or_404
+from django.utils import timezone as dj_timezone
 from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
 from django.utils.dateparse import parse_date
@@ -28,7 +29,7 @@ from agrigani_core.core.models import (
 from .serializers import (
     FarmerSerializer, DiseaseSerializer, DiseaseListSerializer,
     TreatmentSerializer, VendorSerializer, DiagnosisSerializer,
-    DiagnosisListSerializer, DiagnosisCreateSerializer,
+    DiagnosisListSerializer, DiagnosisCreateSerializer, DiagnosisFeedbackSerializer,
     LoginSerializer, PasswordResetConfirmSerializer,
     PasswordResetRequestSerializer, ProductSerializer, RegisterSerializer,
     UserSerializer, VendorInquiryCreateSerializer, VendorInquirySerializer,
@@ -632,6 +633,25 @@ class DiagnosisViewSet(viewsets.ModelViewSet):
             'total_diagnoses': total_diagnoses,
             'disease_breakdown': disease_stats,
             'recent_diagnoses': recent_diagnoses
+        })
+
+    @action(detail=True, methods=['post'])
+    def feedback(self, request, pk=None):
+        """Record field accuracy feedback from the owner/agent for model improvement."""
+        diagnosis = self.get_object()
+        serializer = DiagnosisFeedbackSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        diagnosis.feedback_status = serializer.validated_data['feedback_status']
+        diagnosis.feedback_notes = serializer.validated_data.get('feedback_notes', '').strip()
+        diagnosis.feedback_at = dj_timezone.now()
+        diagnosis.save(update_fields=['feedback_status', 'feedback_notes', 'feedback_at'])
+
+        return Response({
+            'id': diagnosis.id,
+            'feedback_status': diagnosis.feedback_status,
+            'feedback_notes': diagnosis.feedback_notes,
+            'feedback_at': diagnosis.feedback_at,
         })
 
 

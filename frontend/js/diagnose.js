@@ -53,6 +53,12 @@
   var newFarmerBtn = document.getElementById('new-farmer-btn');
   var gpsBtn = document.getElementById('gps-btn');
   var gpsStatus = document.getElementById('gps-status');
+  var fbYesBtn = document.getElementById('fb-yes-btn');
+  var fbNoBtn = document.getElementById('fb-no-btn');
+  var fbNoteWrap = document.getElementById('fb-note-wrap');
+  var fbNoteInput = document.getElementById('fb-note-input');
+  var fbSubmitBtn = document.getElementById('fb-submit-btn');
+  var fbStatusEl = document.getElementById('fb-status');
 
   var selectedFile = null;
   var capturedCoords = null;
@@ -439,11 +445,69 @@
     return lines.join('\n');
   }
 
+  function syncFeedbackUI(data) {
+    if (!fbYesBtn || !fbNoBtn) return;
+    var status = (data && data.feedback_status) || '';
+    fbYesBtn.classList.toggle('is-selected', status === 'CONFIRMED');
+    fbNoBtn.classList.toggle('is-selected-no', status === 'INCORRECT');
+    if (fbNoteWrap) fbNoteWrap.hidden = true;
+    if (fbNoteInput) fbNoteInput.value = (data && data.feedback_notes) || '';
+    if (fbStatusEl) {
+      if (status === 'CONFIRMED') fbStatusEl.textContent = t('fb_saved_yes');
+      else if (status === 'INCORRECT') fbStatusEl.textContent = t('fb_saved_no');
+      else fbStatusEl.textContent = '';
+    }
+  }
+
+  async function submitFeedback(statusValue, notesText) {
+    if (!lastResultData || !lastResultData.id) return;
+    if (fbYesBtn) fbYesBtn.disabled = true;
+    if (fbNoBtn) fbNoBtn.disabled = true;
+    if (fbSubmitBtn) fbSubmitBtn.disabled = true;
+    try {
+      const saved = await AgriAPI.json('diagnoses/' + lastResultData.id + '/feedback/', {
+        feedback_status: statusValue,
+        feedback_notes: notesText || ''
+      });
+      lastResultData.feedback_status = saved.feedback_status;
+      lastResultData.feedback_notes = saved.feedback_notes;
+      syncFeedbackUI(lastResultData);
+    } catch (err) {
+      if (fbStatusEl) fbStatusEl.textContent = err.message;
+    } finally {
+      if (fbYesBtn) fbYesBtn.disabled = false;
+      if (fbNoBtn) fbNoBtn.disabled = false;
+      if (fbSubmitBtn) fbSubmitBtn.disabled = false;
+    }
+  }
+
+  if (fbYesBtn) {
+    fbYesBtn.addEventListener('click', function () {
+      submitFeedback('CONFIRMED', '');
+    });
+  }
+  if (fbNoBtn) {
+    fbNoBtn.addEventListener('click', function () {
+      if (fbNoteWrap) {
+        fbNoteWrap.hidden = false;
+        if (fbNoteInput) fbNoteInput.focus();
+      } else {
+        submitFeedback('INCORRECT', '');
+      }
+    });
+  }
+  if (fbSubmitBtn) {
+    fbSubmitBtn.addEventListener('click', function () {
+      submitFeedback('INCORRECT', fbNoteInput ? fbNoteInput.value.trim() : '');
+    });
+  }
+
   function renderResult(data) {
     if ((data.ml_model_version || '').includes('mock')) {
       throw new Error('The server returned a demo prediction. Enable the real ML service before scanning.');
     }
     lastResultData = data;
+    syncFeedbackUI(data);
     var rawName = data.disease_name || '—';
     var cleanName = rawName.replace(/_/g, ' ');
     var displayName = translateDisease(rawName);

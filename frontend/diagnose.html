@@ -237,6 +237,19 @@
             <div class="vendor-result-list" id="vendor-result-list"></div>
             <a href="vendors.html" class="btn btn--outline-leaf btn--sm" style="margin-top:var(--s4);display:inline-flex" data-i18n="btn_all_vendors">See all verified shops</a>
           </div>
+          <div class="rc__feedback" id="rc-feedback">
+            <div class="rc__feedback-q" data-i18n="fb_question">Did this match what you see on the farm?</div>
+            <div class="rc__feedback-btns">
+              <button class="btn btn--ghost btn--sm fb-btn" id="fb-yes-btn" type="button" data-i18n="fb_yes">✓ Yes, looks right</button>
+              <button class="btn btn--ghost btn--sm fb-btn" id="fb-no-btn" type="button" data-i18n="fb_no">✕ Not right</button>
+            </div>
+            <div class="rc__feedback-note" id="fb-note-wrap" hidden>
+              <input class="field__input" id="fb-note-input" type="text" maxlength="250" placeholder="Optional: what disease or crop is it?" data-i18n-placeholder="fb_note_ph">
+              <button class="btn btn--outline-leaf btn--sm" id="fb-submit-btn" type="button" data-i18n="fb_send">Send</button>
+            </div>
+            <div class="rc__feedback-status" id="fb-status" aria-live="polite"></div>
+          </div>
+
           <p class="integration-message" data-i18n="rc_disclaimer">Decision support only — confirm with an agricultural extension officer before applying pesticides.</p>
           <div class="rc__actions">
             <a href="#" class="btn btn--wa btn--sm" id="share-wa-btn" target="_blank" rel="noopener noreferrer" hidden>

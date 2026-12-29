@@ -1,0 +1,80 @@
+{
+  "evaluated_at_utc": "2026-12-29T20:38:12.413423+00:00",
+  "model_path": "C:\\Users\\HUSSAINI IBRAHIM\\Documents\\git\\agrigani\\runs\\classify\\models\\yolov8\\train\\weights\\best.onnx",
+  "total_images": 3448,
+  "accepted_images": 3379,
+  "rejected_images": 69,
+  "overall_false_rejection_rate": 0.02,
+  "accepted_accuracy": 0.9029,
+  "end_to_end_correct_rate": 0.8849,
+  "rejection_reasons": {
+    "plant_fraction": 5,
+    "centroid_ood": 13,
+    "low_confidence": 46,
+    "human_detector": 5
+  },
+  "mean_latency_ms": 41.82,
+  "p95_latency_ms": 51.3,
+  "worst_false_rejection_classes": [
+    {
+      "class_name": "Maize fall armyworm",
+      "total": 42,
+      "accepted": 39,
+      "rejected": 3,
+      "false_rejection_rate": 0.0714,
+      "accepted_accuracy": 0.9744,
+      "top_rejection_reason": "human_detector",
+      "reason_breakdown": "{\"human_detector\": 2, \"low_confidence\": 1}"
+    },
+    {
+      "class_name": "Tomato leaf curl",
+      "total": 69,
+      "accepted": 65,
+      "rejected": 4,
+      "false_rejection_rate": 0.058,
+      "accepted_accuracy": 0.6923,
+      "top_rejection_reason": "low_confidence",
+      "reason_breakdown": "{\"human_detector\": 1, \"low_confidence\": 3}"
+    },
+    {
+      "class_name": "Tomato leaf blight",
+      "total": 183,
+      "accepted": 173,
+      "rejected": 10,
+      "false_rejection_rate": 0.0546,
+      "accepted_accuracy": 0.6763,
+      "top_rejection_reason": "low_confidence",
+      "reason_breakdown": "{\"human_detector\": 1, \"low_confidence\": 9}"
+    },
+    {
+      "class_name": "Maize leaf beetle",
+      "total": 135,
+      "accepted": 130,
+      "rejected": 5,
+      "false_rejection_rate": 0.037,
+      "accepted_accuracy": 0.9385,
+      "top_rejection_reason": "low_confidence",
+      "reason_breakdown": "{\"centroid_ood\": 1, \"low_confidence\": 3, \"plant_fraction\": 1}"
+    },
+    {
+      "class_name": "Tomato septoria leaf spot",
+      "total": 312,
+      "accepted": 301,
+      "rejected": 11,
+      "false_rejection_rate": 0.0353,
+      "accepted_accuracy": 0.8538,
+      "top_rejection_reason": "low_confidence",
+      "reason_breakdown": "{\"low_confidence\": 11}"
+    },
+    {
+      "class_name": "Maize grasshoper",
+      "total": 100,
+      "accepted": 97,
+      "rejected": 3,
+      "false_rejection_rate": 0.03,
+      "accepted_accuracy": 0.9691,
+      "top_rejection_reason": "plant_fraction",
+      "reason_breakdown": "{\"human_detector\": 1, \"low_confidence\": 1, \"plant_fraction\": 1}"
+    }
+  ]
+}

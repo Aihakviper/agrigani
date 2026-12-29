@@ -103,7 +103,14 @@
       gps_locating: 'Finding location…',
       gps_ready: 'GPS ready',
       gps_denied: 'GPS unavailable — using state instead',
-      km_away: '{km} km away'
+      km_away: '{km} km away',
+      fb_question: 'Did this match what you see on the farm?',
+      fb_yes: '✓ Yes, looks right',
+      fb_no: '✕ Not right',
+      fb_note_ph: 'Optional: what disease or crop is it?',
+      fb_send: 'Send',
+      fb_saved_yes: 'Thanks! Confirmed accurate — this helps improve AgriGani.',
+      fb_saved_no: 'Thanks! Feedback saved for our agronomy team to review.'
     },
     ha: {
       nav_home: 'Gida',
@@ -196,7 +203,14 @@
       gps_locating: 'Ana neman wuri…',
       gps_ready: 'An samu GPS',
       gps_denied: 'GPS bai samu ba — za a yi amfani da jiha',
-      km_away: 'nisan km {km}'
+      km_away: 'nisan km {km}',
+      fb_question: 'Shin wannan sakamakon ya yi daidai da abin da kake gani a gona?',
+      fb_yes: '✓ E, daidai ne',
+      fb_no: '✕ Ba daidai ba',
+      fb_note_ph: 'Idan ka sani, wace cuta ce ko amfani?',
+      fb_send: 'Aika',
+      fb_saved_yes: 'Mun gode! An tabbatar da sakamakon — yana taimaka wa AgriGani.',
+      fb_saved_no: 'Mun gode! An adana gyaranka don binciken ƙwararru.'
     },
     pcm: {
       nav_home: 'Home',
@@ -289,7 +303,14 @@
       gps_locating: 'Dey find location…',
       gps_ready: 'GPS ready',
       gps_denied: 'No GPS — we go use your state',
-      km_away: '{km} km away'
+      km_away: '{km} km away',
+      fb_question: 'Dis result match wetin you dey see for farm?',
+      fb_yes: '✓ Yes, e correct',
+      fb_no: '✕ E no correct',
+      fb_note_ph: 'Optional: wetin be di real problem?',
+      fb_send: 'Send',
+      fb_saved_yes: 'Thank you! We save am — e dey help AgriGani learn better.',
+      fb_saved_no: 'Thank you! Our team go check dis photo improve di model.'
     }
   };
 

@@ -1,0 +1,23 @@
+class_name,total,accepted,rejected,false_rejection_rate,accepted_accuracy,top_rejection_reason,reason_breakdown
+Cashew anthracnose,232,226,6,0.0259,0.9469,centroid_ood,"{""centroid_ood"": 3, ""low_confidence"": 1, ""plant_fraction"": 2}"
+Cashew gumosis,58,58,0,0.0,1.0,,{}
+Cashew healthy,178,176,2,0.0112,0.983,plant_fraction,"{""low_confidence"": 1, ""plant_fraction"": 1}"
+Cashew leaf miner,191,190,1,0.0052,0.9263,low_confidence,"{""low_confidence"": 1}"
+Cashew red rust,222,220,2,0.009,0.9955,low_confidence,"{""low_confidence"": 2}"
+Cassava bacterial blight,370,363,7,0.0189,0.9559,centroid_ood,"{""centroid_ood"": 7}"
+Cassava brown spot,217,216,1,0.0046,0.9259,low_confidence,"{""low_confidence"": 1}"
+Cassava green mite,147,146,1,0.0068,0.911,low_confidence,"{""low_confidence"": 1}"
+Cassava healthy,157,156,1,0.0064,0.9936,low_confidence,"{""low_confidence"": 1}"
+Cassava mosaic,162,162,0,0.0,0.9938,,{}
+Maize fall armyworm,42,39,3,0.0714,0.9744,human_detector,"{""human_detector"": 2, ""low_confidence"": 1}"
+Maize grasshoper,100,97,3,0.03,0.9691,plant_fraction,"{""human_detector"": 1, ""low_confidence"": 1, ""plant_fraction"": 1}"
+Maize healthy,31,31,0,0.0,0.9677,,{}
+Maize leaf beetle,135,130,5,0.037,0.9385,low_confidence,"{""centroid_ood"": 1, ""low_confidence"": 3, ""plant_fraction"": 1}"
+Maize leaf blight,146,143,3,0.0205,0.7133,low_confidence,"{""low_confidence"": 3}"
+Maize leaf spot,181,178,3,0.0166,0.8483,centroid_ood,"{""centroid_ood"": 2, ""low_confidence"": 1}"
+Maize streak virus,144,141,3,0.0208,0.8582,low_confidence,"{""low_confidence"": 3}"
+Tomato healthy,65,65,0,0.0,0.9231,,{}
+Tomato leaf blight,183,173,10,0.0546,0.6763,low_confidence,"{""human_detector"": 1, ""low_confidence"": 9}"
+Tomato leaf curl,69,65,4,0.058,0.6923,low_confidence,"{""human_detector"": 1, ""low_confidence"": 3}"
+Tomato septoria leaf spot,312,301,11,0.0353,0.8538,low_confidence,"{""low_confidence"": 11}"
+Tomato_verticulium_wilt,106,103,3,0.0283,0.7573,low_confidence,"{""low_confidence"": 3}"
