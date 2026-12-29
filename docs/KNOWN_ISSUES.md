@@ -9,18 +9,19 @@
   are public read-only; writes are managed through Django Admin.
 - `DiagnosisViewSet.statistics` requires JWT authentication and is scoped to the
   authenticated user's diagnoses.
+- Image-quality, human/non-crop, and centroid OOD rejection are active in the ML
+  pipeline.
+- ML service hardened with allowlisted image hosts, `X-ML-API-Key` protection,
+  env-driven CORS, sanitized 500 errors, Supabase `agrigani-models` weight
+  downloading, and Hugging Face Spaces Docker packaging.
+- Django Supabase Storage upload/delete (`agrigani-images`) uses the Storage
+  REST API directly and cleans up rejected/failed/deleted diagnosis images.
 
 ## P1: MVP reliability
 
 - Add automated end-to-end tests for authentication, diagnosis, history, and
   vendor referrals.
-- Restore explicit image-quality and unsupported-image rejection policies if
-  they are still product requirements; they are absent from the current branch.
-- Stop returning raw exception details from diagnosis failures.
-- Replace wildcard FastAPI CORS configuration.
-- Validate downloaded image URLs against an allowlist to reduce SSRF risk.
-- Replace the hard-coded `~90%` model-info value with versioned evaluation
-  metadata.
+- Add DRF rate limiting on auth and diagnosis endpoints.
 - Add a confidence/rejection policy validated on an independent field dataset.
 
 ## Model findings

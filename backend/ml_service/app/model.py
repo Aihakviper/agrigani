@@ -4,12 +4,15 @@ YOLOv8 disease prediction model handler.
 
 import logging
 import os
+import tempfile
 import threading
 from pathlib import Path
 from typing import Dict, Optional
+from urllib.parse import quote
 
 import cv2
 import numpy as np
+import requests
 import torch
 from PIL import Image
 from ultralytics import YOLO
@@ -34,7 +37,10 @@ class DiseasePredictor:
     MIN_CONFIDENCE = 0.50
 
     def __init__(self, model_path: str = None, class_names_path: str = None):
-        self.project_root = Path(__file__).resolve().parents[3]
+        resolved_parents = Path(__file__).resolve().parents
+        self.project_root = (
+            resolved_parents[3] if len(resolved_parents) > 3 else resolved_parents[-1]
+        )
         self.model_path = self._resolve_model_path(model_path)
         self.class_names_path = class_names_path or str(self.project_root / "data" / "class_names.txt")
         self.centroids_path = Path(__file__).resolve().parent / "class_centroids.npy"
@@ -195,19 +201,71 @@ class DiseasePredictor:
         if env_path:
             candidates.append(Path(env_path))
 
+        cache_dir = Path(os.getenv("MODEL_CACHE_DIR", Path(tempfile.gettempdir()) / "agrigani"))
+        object_name = os.getenv("SUPABASE_MODEL_OBJECT", "best.pt").strip().lstrip("/") or "best.pt"
+        cached_model_path = cache_dir / Path(object_name).name
+
         candidates.extend([
             self.project_root / "runs" / "classify" / "models" / "yolov8" / "train" / "weights" / "best.pt",
             self.project_root / "runs" / "classify" / "models" / "yolov8" / "train" / "weights" / "last.pt",
             self.project_root / "yolov8s-cls.pt",
             self.project_root / "models" / "best.pt",
+            cached_model_path,
         ])
 
         for candidate in candidates:
             resolved = candidate if candidate.is_absolute() else self.project_root / candidate
-            if resolved.exists():
+            if resolved.exists() and resolved.stat().st_size > 0:
                 return str(resolved)
 
+        downloaded = self._download_remote_model(cached_model_path, object_name)
+        if downloaded:
+            return str(downloaded)
+
         return str(candidates[0])
+
+    def _download_remote_model(self, destination: Path, object_name: str) -> Optional[Path]:
+        """Download model weights from YOLO_MODEL_URL or Supabase Storage if configured."""
+        explicit_url = os.getenv("YOLO_MODEL_URL", "").strip()
+        supabase_url = os.getenv("SUPABASE_URL", "").strip().rstrip("/")
+        supabase_key = os.getenv("SUPABASE_SERVICE_ROLE_KEY", "").strip()
+        bucket = os.getenv("SUPABASE_MODELS_BUCKET", "agrigani-models").strip()
+
+        headers = {}
+        if explicit_url:
+            url = explicit_url
+        elif supabase_url and bucket:
+            encoded_object = quote(object_name, safe="/")
+            if supabase_key:
+                url = f"{supabase_url}/storage/v1/object/authenticated/{bucket}/{encoded_object}"
+                headers = {
+                    "Authorization": f"Bearer {supabase_key}",
+                    "apikey": supabase_key,
+                }
+            else:
+                url = f"{supabase_url}/storage/v1/object/public/{bucket}/{encoded_object}"
+        else:
+            return None
+
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        tmp_path = destination.with_suffix(destination.suffix + ".tmp")
+
+        try:
+            logger.info("Downloading YOLOv8 weights from remote storage to %s", destination)
+            with requests.get(url, headers=headers, stream=True, timeout=120) as response:
+                response.raise_for_status()
+                with open(tmp_path, "wb") as handle:
+                    for chunk in response.iter_content(chunk_size=1024 * 1024):
+                        if chunk:
+                            handle.write(chunk)
+            os.replace(tmp_path, destination)
+            logger.info("Downloaded YOLOv8 weights (%d bytes)", destination.stat().st_size)
+            return destination
+        except Exception as exc:
+            logger.error("Failed to download YOLOv8 weights: %s", exc)
+            if tmp_path.exists():
+                tmp_path.unlink(missing_ok=True)
+            return None
 
     def _load_face_cascades(self):
         cascades_dir = Path(getattr(cv2.data, "haarcascades", ""))

@@ -386,8 +386,11 @@ class DiagnosisViewSet(viewsets.ModelViewSet):
         
         return queryset
 
-    def perform_create(self, serializer):
-        serializer.save(user=self.request.user)
+    def perform_destroy(self, instance):
+        image_url = instance.image_url
+        instance.delete()
+        if image_url:
+            ObjectStorageService().delete_image(image_url)
     
     def create(self, request, *args, **kwargs):
         """
@@ -408,10 +411,10 @@ class DiagnosisViewSet(viewsets.ModelViewSet):
         validated_data = serializer.validated_data
         
         farmer = get_object_or_404(Farmer, id=validated_data['farmer_id'], user=request.user)
+        storage_service = ObjectStorageService()
+        image_url = None
         try:
-            
             # Step 2: Upload image to object storage
-            storage_service = ObjectStorageService()
             image_url = storage_service.upload_image(validated_data['image'])
             
             # Step 3: Call ML service for prediction
@@ -448,15 +451,19 @@ class DiagnosisViewSet(viewsets.ModelViewSet):
             return Response(response_serializer.data, status=status.HTTP_201_CREATED)
             
         except MLRejectedImageError as exc:
+            if image_url:
+                storage_service.delete_image(image_url)
             logger.info("Diagnosis image rejected: %s", exc)
             return Response(
                 {'error': str(exc)},
                 status=status.HTTP_400_BAD_REQUEST
             )
-        except Exception as e:
+        except Exception:
+            if image_url:
+                storage_service.delete_image(image_url)
             logger.exception("Diagnosis creation failed")
             return Response(
-                {'error': str(e)},
+                {'error': 'Diagnosis could not be completed. Please try again later.'},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
     

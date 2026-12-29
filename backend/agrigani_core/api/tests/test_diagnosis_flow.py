@@ -66,6 +66,41 @@ class DiagnosisFlowTests(TestCase):
         self.assertEqual(result.status_code, 400)
         self.assertEqual(result.data['error'], 'Human faces or portraits are not supported.')
         self.assertEqual(Diagnosis.objects.count(), 0)
+        storage.return_value.delete_image.assert_called_once_with('/media/human.png')
+
+    @override_settings(
+        OBJECT_STORAGE_TYPE='supabase',
+        OBJECT_STORAGE_URL='https://demo.supabase.co',
+        OBJECT_STORAGE_KEY='service-secret',
+        OBJECT_STORAGE_BUCKET='agrigani-images',
+    )
+    def test_supabase_storage_upload_and_delete(self):
+        from agrigani_core.api.storage_service import ObjectStorageService
+
+        service = ObjectStorageService()
+        with patch('agrigani_core.api.storage_service.requests.post') as post_mock:
+            post_mock.return_value.raise_for_status.return_value = None
+            url = service.upload_image(self.image())
+        self.assertTrue(url.startswith('https://demo.supabase.co/storage/v1/object/public/agrigani-images/diagnoses/'))
+        self.assertEqual(post_mock.call_args.kwargs['headers']['Authorization'], 'Bearer service-secret')
+
+        with patch('agrigani_core.api.storage_service.requests.delete') as delete_mock:
+            delete_mock.return_value.raise_for_status.return_value = None
+            deleted = service.delete_image(url)
+        self.assertTrue(deleted)
+        delete_mock.assert_called_once()
+
+    @override_settings(FASTAPI_ML_SERVICE_URL='https://ml.example.com', ML_API_KEY='top-secret')
+    def test_ml_client_forwards_api_key_header(self):
+        from agrigani_core.api.ml_service import MLServiceClient
+
+        client = MLServiceClient()
+        with patch('agrigani_core.api.ml_service.requests.post') as post_mock:
+            post_mock.return_value.status_code = 200
+            post_mock.return_value.raise_for_status.return_value = None
+            post_mock.return_value.json.return_value = {'disease_name': 'Maize healthy'}
+            client.predict_disease('https://demo.supabase.co/storage/v1/object/public/agrigani-images/leaf.jpg')
+        self.assertEqual(post_mock.call_args.kwargs['headers']['X-ML-API-Key'], 'top-secret')
 
     def test_other_account_cannot_use_farmer_or_view_records(self):
         other = get_user_model().objects.create_user('other', password='test-pass-456')

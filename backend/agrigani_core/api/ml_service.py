@@ -20,9 +20,16 @@ class MLServiceClient:
     """
     
     def __init__(self):
-        self.base_url = settings.FASTAPI_ML_SERVICE_URL
+        self.base_url = settings.FASTAPI_ML_SERVICE_URL.rstrip("/")
         self.predict_endpoint = f"{self.base_url}/predict/"
-        self.timeout = 10  # seconds
+        self.api_key = getattr(settings, "ML_API_KEY", "").strip()
+        self.timeout = 30  # seconds (allows cold-start / CPU inference on hosted Spaces)
+
+    def _headers(self) -> Dict[str, str]:
+        headers = {}
+        if self.api_key:
+            headers["X-ML-API-Key"] = self.api_key
+        return headers
     
     def predict_disease(
         self, 
@@ -59,6 +66,7 @@ class MLServiceClient:
             response = requests.post(
                 self.predict_endpoint,
                 json=payload,
+                headers=self._headers(),
                 timeout=self.timeout
             )
             
@@ -105,7 +113,7 @@ class MLServiceClient:
         """
         try:
             health_url = f"{self.base_url}/health"
-            response = requests.get(health_url, timeout=5)
+            response = requests.get(health_url, timeout=10)
             if response.status_code != 200:
                 return False
 

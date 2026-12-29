@@ -138,7 +138,8 @@ OBJECT_STORAGE_KEY = os.getenv('OBJECT_STORAGE_KEY', '')
 OBJECT_STORAGE_BUCKET = os.getenv('OBJECT_STORAGE_BUCKET', 'agrigani-images')
 
 # FastAPI ML Service Configuration
-FASTAPI_ML_SERVICE_URL = os.getenv('FASTAPI_ML_SERVICE_URL', 'http://localhost:8001')
+FASTAPI_ML_SERVICE_URL = os.getenv('FASTAPI_ML_SERVICE_URL', 'http://localhost:8001').rstrip('/')
+ML_API_KEY = os.getenv('ML_API_KEY', '').strip()
 ENABLE_MOCK_ML_FALLBACK = os.getenv('ENABLE_MOCK_ML_FALLBACK', 'False') == 'True'
 
 # File Upload Settings
