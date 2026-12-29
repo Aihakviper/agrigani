@@ -151,10 +151,13 @@ class VendorSerializer(serializers.ModelSerializer):
     inventory = serializers.SerializerMethodField()
 
     def get_inventory(self, vendor):
-        inventory = vendor.inventory.filter(
-            in_stock=True,
-            product__is_active=True,
-        ).select_related('product')
+        if hasattr(vendor, 'active_inventory'):
+            inventory = vendor.active_inventory
+        else:
+            inventory = vendor.inventory.filter(
+                in_stock=True,
+                product__is_active=True,
+            ).select_related('product').prefetch_related('product__treatments__disease')
         return VendorProductSerializer(inventory, many=True).data
 
     class Meta:

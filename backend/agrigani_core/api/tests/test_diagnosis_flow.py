@@ -44,6 +44,9 @@ class DiagnosisFlowTests(TestCase):
         diagnosis_id = result.data['id']
         history = self.client.get('/api/v1/diagnoses/').data
         self.assertEqual(history['count'], 1)
+        stats = self.client.get('/api/v1/diagnoses/statistics/').data
+        self.assertEqual(stats['total_diagnoses'], 1)
+        self.assertEqual(stats['disease_breakdown'], [{'disease': 'Maize leaf blight', 'count': 1}])
         self.assertEqual(self.client.get(f'/api/v1/diagnoses/{diagnosis_id}/').status_code, 200)
         self.assertEqual(self.client.delete(f'/api/v1/diagnoses/{diagnosis_id}/').status_code, 204)
         self.assertEqual(Diagnosis.objects.count(), 0)

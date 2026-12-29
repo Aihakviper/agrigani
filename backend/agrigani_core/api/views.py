@@ -13,7 +13,7 @@ from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.tokens import default_token_generator
-from django.db.models import Q
+from django.db.models import Count, Prefetch, Q
 from django.shortcuts import get_object_or_404
 from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
@@ -228,8 +228,12 @@ class VendorViewSet(viewsets.ReadOnlyModelViewSet):
         - disease
         - offers_delivery
         """
+        active_inventory = VendorProduct.objects.filter(
+            in_stock=True,
+            product__is_active=True,
+        ).select_related('product').prefetch_related('product__treatments__disease')
         queryset = super().get_queryset().prefetch_related(
-            'inventory__product__treatments__disease'
+            Prefetch('inventory', queryset=active_inventory, to_attr='active_inventory')
         )
         
         region_code = self.request.query_params.get('region_code')
@@ -569,22 +573,18 @@ class DiagnosisViewSet(viewsets.ModelViewSet):
         """Get diagnosis statistics."""
         diagnoses = self.get_queryset()
         total_diagnoses = diagnoses.count()
-        
-        # Group by disease
-        diseases = Disease.objects.all()
-        disease_stats = []
-        
-        for disease in diseases:
-            count = diagnoses.filter(disease=disease).count()
-            if count > 0:
-                disease_stats.append({
-                    'disease': disease.name,
-                    'count': count
-                })
-        
-        # Sort by count
-        disease_stats = sorted(disease_stats, key=lambda x: x['count'], reverse=True)
-        
+
+        disease_rows = (
+            diagnoses.filter(disease__isnull=False)
+            .values('disease__name')
+            .annotate(count=Count('id'))
+            .order_by('-count', 'disease__name')
+        )
+        disease_stats = [
+            {'disease': row['disease__name'], 'count': row['count']}
+            for row in disease_rows
+        ]
+
         recent_diagnoses = DiagnosisListSerializer(
             diagnoses.select_related('farmer', 'disease')[:5],
             many=True

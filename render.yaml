@@ -1,0 +1,50 @@
+services:
+  - type: web
+    name: agrigani-api
+    runtime: python
+    rootDir: backend
+    plan: free
+    buildCommand: bash build.sh
+    startCommand: gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --timeout 60
+    healthCheckPath: /api/v1/health/
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.11
+      - key: DEBUG
+        value: "False"
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: ALLOWED_HOSTS
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+      - key: CSRF_TRUSTED_ORIGINS
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: OBJECT_STORAGE_TYPE
+        value: supabase
+      - key: OBJECT_STORAGE_URL
+        sync: false
+      - key: OBJECT_STORAGE_KEY
+        sync: false
+      - key: OBJECT_STORAGE_BUCKET
+        value: agrigani-images
+      - key: FASTAPI_ML_SERVICE_URL
+        sync: false
+      - key: ML_API_KEY
+        sync: false
+      - key: ENABLE_MOCK_ML_FALLBACK
+        value: "False"
+      - key: SEED_ON_BUILD
+        value: "True"
+
+  - type: web
+    name: agrigani-web
+    runtime: static
+    rootDir: frontend
+    buildCommand: printf "window.AGRIGANI_API_BASE='%s';\n" "${AGRIGANI_API_BASE:-}" > js/config.js
+    staticPublishPath: .
+    envVars:
+      - key: AGRIGANI_API_BASE
+        sync: false
