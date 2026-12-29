@@ -104,3 +104,51 @@ body:has(.account-panel), .account-panel * { cursor: auto; }
   background: var(--leaf);
   color: var(--void);
 }
+
+
+.pwa-banner {
+  position: fixed;
+  left: 16px;
+  right: 16px;
+  bottom: 16px;
+  max-width: 460px;
+  margin-inline: auto;
+  z-index: 900;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 18px;
+  background: rgba(7, 23, 14, 0.96);
+  border: 1px solid rgba(59, 196, 106, 0.45);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(12px);
+}
+.pwa-banner__ico {
+  border-radius: 10px;
+  flex-shrink: 0;
+}
+.pwa-banner__text {
+  flex: 1;
+  min-width: 0;
+}
+.pwa-banner__title {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-1);
+}
+.pwa-banner__sub {
+  font-size: 12px;
+  color: var(--text-2);
+  line-height: 1.35;
+}
+.pwa-banner__install { flex-shrink: 0; }
+.pwa-banner__close {
+  border: 0;
+  background: transparent;
+  color: var(--text-3);
+  font-size: 14px;
+  padding: 6px;
+  cursor: pointer;
+}
+.pwa-banner__close:hover { color: var(--text-1); }

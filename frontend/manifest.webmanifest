@@ -1,0 +1,55 @@
+{
+  "name": "AgriGani — AI Crop Diagnosis",
+  "short_name": "AgriGani",
+  "description": "Snap a photo of cashew, cassava, maize, or tomato to identify crop diseases, view treatment steps, and contact nearby verified agro-dealers.",
+  "start_url": "/index.html",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#040d08",
+  "theme_color": "#0a1f13",
+  "categories": ["agriculture", "productivity", "utilities"],
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Check Crop",
+      "short_name": "Scan",
+      "description": "Open the crop camera scanner",
+      "url": "/diagnose.html",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Diagnosis History",
+      "short_name": "History",
+      "description": "View saved farm diagnoses",
+      "url": "/history.html",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Nearby Shops",
+      "short_name": "Vendors",
+      "description": "Find verified agro-dealers",
+      "url": "/vendors.html",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }]
+    }
+  ]
+}

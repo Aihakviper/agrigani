@@ -110,7 +110,10 @@
       fb_note_ph: 'Optional: what disease or crop is it?',
       fb_send: 'Send',
       fb_saved_yes: 'Thanks! Confirmed accurate — this helps improve AgriGani.',
-      fb_saved_no: 'Thanks! Feedback saved for our agronomy team to review.'
+      fb_saved_no: 'Thanks! Feedback saved for our agronomy team to review.',
+      pwa_title: 'Install AgriGani App',
+      pwa_sub: 'Open from your home screen like a phone app',
+      pwa_install: 'Install'
     },
     ha: {
       nav_home: 'Gida',
@@ -210,7 +213,10 @@
       fb_note_ph: 'Idan ka sani, wace cuta ce ko amfani?',
       fb_send: 'Aika',
       fb_saved_yes: 'Mun gode! An tabbatar da sakamakon — yana taimaka wa AgriGani.',
-      fb_saved_no: 'Mun gode! An adana gyaranka don binciken ƙwararru.'
+      fb_saved_no: 'Mun gode! An adana gyaranka don binciken ƙwararru.',
+      pwa_title: 'Saka Manhajar AgriGani',
+      pwa_sub: 'Buɗe kai tsaye daga allon wayarka kamar app',
+      pwa_install: 'Saka'
     },
     pcm: {
       nav_home: 'Home',
@@ -310,7 +316,10 @@
       fb_note_ph: 'Optional: wetin be di real problem?',
       fb_send: 'Send',
       fb_saved_yes: 'Thank you! We save am — e dey help AgriGani learn better.',
-      fb_saved_no: 'Thank you! Our team go check dis photo improve di model.'
+      fb_saved_no: 'Thank you! Our team go check dis photo improve di model.',
+      pwa_title: 'Install AgriGani App',
+      pwa_sub: 'Put am for your phone home screen make e open sharp',
+      pwa_install: 'Install'
     }
   };
 
