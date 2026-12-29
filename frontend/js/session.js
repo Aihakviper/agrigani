@@ -4,11 +4,19 @@
   const error = document.getElementById('account-error');
   const button = form.querySelector('button[type="submit"]');
   const toggle = document.getElementById('account-toggle');
+  const pwToggle = document.getElementById('password-toggle');
   let register = false;
+  if (pwToggle) {
+    pwToggle.addEventListener('click', () => {
+      const showing = form.elements.password.type === 'text';
+      form.elements.password.type = showing ? 'password' : 'text';
+      pwToggle.textContent = showing ? 'Show' : 'Hide';
+    });
+  }
   toggle.addEventListener('click', () => {
     register = !register;
     button.textContent = register ? 'Create account' : 'Sign in';
-    toggle.textContent = register ? 'Already registered? Sign in' : 'Create an account';
+    toggle.textContent = register ? 'Already registered? Sign in' : 'New here? Create an account';
     document.getElementById('account-title').textContent = button.textContent;
     form.elements.password.autocomplete = register ? 'new-password' : 'current-password';
     error.textContent = '';

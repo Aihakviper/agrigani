@@ -137,6 +137,19 @@
       const callLink = el('a', 'btn btn--primary btn--sm', 'Call now');
       callLink.href = 'tel:' + vendor.phone_number;
       foot.append(callLink);
+
+      let digits = String(vendor.phone_number).replace(/\D+/g, '');
+      if (digits.startsWith('0') && digits.length === 11) digits = '234' + digits.slice(1);
+      else if (digits.length === 10) digits = '234' + digits;
+      if (digits) {
+        const waLink = el('a', 'btn btn--wa btn--sm', 'WhatsApp');
+        waLink.href = 'https://wa.me/' + digits + '?text=' + encodeURIComponent(
+          `Hello ${vendor.name || ''}, I found your shop on AgriGani and need crop treatment supplies.`
+        );
+        waLink.target = '_blank';
+        waLink.rel = 'noopener noreferrer';
+        foot.append(waLink);
+      }
     }
     const dirLink = el('a', 'btn btn--ghost btn--sm', 'Directions');
     dirLink.href = directionsUrl(vendor);
