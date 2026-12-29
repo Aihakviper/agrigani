@@ -23,12 +23,12 @@
       <span class="nav__wordmark">AgriGani</span>
     </a>
     <ul class="nav__links" id="nav-links">
-      <li><a href="index.html" class="nav__link">Home</a></li>
-      <li><a href="diagnose.html" class="nav__link is-active">Diagnose</a></li>
-      <li><a href="history.html" class="nav__link">History</a></li>
-      <li><a href="diseases.html" class="nav__link">Diseases</a></li>
-      <li><a href="vendors.html" class="nav__link">Vendors</a></li>
-      <li><a href="diagnose.html" class="nav__cta nav__link">Check Crop</a></li>
+      <li><a href="index.html" class="nav__link" data-i18n="nav_home">Home</a></li>
+      <li><a href="diagnose.html" class="nav__link is-active" data-i18n="nav_diagnose">Diagnose</a></li>
+      <li><a href="history.html" class="nav__link" data-i18n="nav_history">History</a></li>
+      <li><a href="diseases.html" class="nav__link" data-i18n="nav_diseases">Diseases</a></li>
+      <li><a href="vendors.html" class="nav__link" data-i18n="nav_vendors">Vendors</a></li>
+      <li><a href="diagnose.html" class="nav__cta nav__link" data-i18n="nav_cta">Check Crop</a></li>
     </ul>
     <button class="nav__burger" id="nav-burger" aria-expanded="false" aria-label="Toggle navigation">
       <span class="nav__burger-line"></span><span class="nav__burger-line"></span><span class="nav__burger-line"></span>
@@ -38,14 +38,14 @@
 
 <div class="page-hero">
   <div class="wrap">
-    <div class="page-hero__eyebrow"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>Crop Scanner</div>
-    <h1 class="t-h1" style="color:var(--text-1);margin-bottom:var(--s3)">Check Your Crop</h1>
-    <p style="color:var(--text-2);font-size:var(--small);max-width:480px;margin-inline:auto">Take a clear photo of one leaf or fruit. AgriGani shows what is wrong, how to treat it, and nearby shops with medicine.</p>
+    <div class="page-hero__eyebrow"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg><span data-i18n="diag_eyebrow">Crop Scanner</span></div>
+    <h1 class="t-h1" style="color:var(--text-1);margin-bottom:var(--s3)" data-i18n="diag_title">Check Your Crop</h1>
+    <p style="color:var(--text-2);font-size:var(--small);max-width:480px;margin-inline:auto" data-i18n="diag_sub">Take a clear photo of one leaf or fruit. AgriGani shows what is wrong, how to treat it, and nearby shops with medicine.</p>
 
     <ol class="step-strip" aria-label="Diagnosis steps">
-      <li class="step-pill is-active" id="step-1"><span class="step-pill__num">1</span>Take Photo</li>
-      <li class="step-pill" id="step-2"><span class="step-pill__num">2</span>Farmer Details</li>
-      <li class="step-pill" id="step-3"><span class="step-pill__num">3</span>See Treatment</li>
+      <li class="step-pill is-active" id="step-1"><span class="step-pill__num">1</span><span data-i18n="step_1">Take Photo</span></li>
+      <li class="step-pill" id="step-2"><span class="step-pill__num">2</span><span data-i18n="step_2">Farmer Details</span></li>
+      <li class="step-pill" id="step-3"><span class="step-pill__num">3</span><span data-i18n="step_3">See Treatment</span></li>
     </ol>
   </div>
 </div>
@@ -58,7 +58,7 @@
     <div class="input-panel">
       <div class="input-panel__head">
         <div class="panel-dot"></div>
-        <div class="input-panel__title">Step 1 · Crop Photo</div>
+        <div class="input-panel__title" data-i18n="panel_step1">Step 1 · Crop Photo</div>
       </div>
       <div class="input-panel__body">
 
@@ -75,8 +75,8 @@
             <div class="chamber-empty__icon">
               <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--chloro)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
             </div>
-            <div class="chamber-empty__label">Tap here to add a leaf or fruit photo</div>
-            <div class="chamber-empty__sub">Cashew · Cassava · Maize · Tomato</div>
+            <div class="chamber-empty__label" data-i18n="chamber_label">Tap here to add a leaf or fruit photo</div>
+            <div class="chamber-empty__sub" data-i18n="chamber_sub">Cashew · Cassava · Maize · Tomato</div>
           </div>
 
           <img class="chamber-image" id="chamber-img" src="" alt="">
@@ -90,42 +90,57 @@
         <div class="photo-actions" id="photo-actions">
           <button class="btn btn--outline-leaf btn--sm photo-action-btn" id="take-photo-btn" type="button">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
-            Take Photo
+            <span data-i18n="btn_take_photo">Take Photo</span>
           </button>
           <button class="btn btn--ghost btn--sm photo-action-btn" id="choose-photo-btn" type="button">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-5-5L5 21"/></svg>
-            Choose Photo
+            <span data-i18n="btn_choose_photo">Choose Photo</span>
           </button>
         </div>
 
         <!-- Change image (shown when image loaded) -->
         <div id="change-img-wrap" style="display:none;margin-bottom:var(--s4)">
-          <button class="btn btn--ghost btn--sm" id="change-img-btn" type="button" style="width:100%">Change photo</button>
+          <button class="btn btn--ghost btn--sm" id="change-img-btn" type="button" style="width:100%" data-i18n="btn_change_photo">Change photo</button>
         </div>
 
         <!-- VISUAL PHOTO TIPS -->
         <div class="photo-tips" aria-label="Photo tips">
-          <span class="photo-tip">✓ 1 leaf close-up</span>
-          <span class="photo-tip">✓ Good daylight</span>
-          <span class="photo-tip">✓ Hold steady</span>
+          <span class="photo-tip" data-i18n="tip_closeup">✓ 1 leaf close-up</span>
+          <span class="photo-tip" data-i18n="tip_light">✓ Good daylight</span>
+          <span class="photo-tip" data-i18n="tip_steady">✓ Hold steady</span>
         </div>
 
         <!-- STEP 2: FARMER FORM -->
         <div class="diagnose-form" id="diagnose-form">
-          <div class="step-subhead">Step 2 · Farmer Profile</div>
+          <div class="step-subhead" data-i18n="panel_step2">Step 2 · Farmer Profile</div>
           <form id="farmer-form">
-            <div class="field"><label for="farmer-select">Select farmer</label><select class="field__input" id="farmer-select"><option value="">+ Add new farmer</option></select></div>
+            <div class="field" id="farmer-search-wrap" hidden>
+              <div class="farmer-search-head">
+                <label for="farmer-search" data-i18n="farmer_search_label">Find farmer (name, phone, or village)</label>
+                <span class="farmer-count" id="farmer-count"></span>
+              </div>
+              <input class="field__input" id="farmer-search" type="search" placeholder="Search saved farmers…" data-i18n-placeholder="farmer_search_ph" autocomplete="off">
+            </div>
+
+            <div class="field">
+              <label for="farmer-select" data-i18n="farmer_select_label">Select farmer</label>
+              <div class="farmer-select-row">
+                <select class="field__input" id="farmer-select"><option value="">+ Add new farmer</option></select>
+                <button class="btn btn--ghost btn--sm farmer-new-btn" id="new-farmer-btn" type="button" data-i18n="farmer_new_btn" title="Register a new farmer">+ New</button>
+              </div>
+            </div>
+
             <div id="new-farmer-fields">
-              <div class="field"><label for="farmer-name">Farmer full name</label><input class="field__input" id="farmer-name" required maxlength="255" placeholder="e.g., Musa Ibrahim" autocomplete="name"></div>
-              <div class="field"><label for="farmer-phone">Phone number</label><input class="field__input" id="farmer-phone" type="tel" required maxlength="20" placeholder="e.g., 08031234567" autocomplete="tel"></div>
-              <div class="field"><label for="farmer-location">Village / Town / LGA</label><input class="field__input" id="farmer-location" required maxlength="255" placeholder="e.g., Zaria, Kaduna"></div>
-              <div class="field"><label for="farmer-region">State</label><select class="field__input" id="farmer-region" required><option value="">Select state</option></select></div>
+              <div class="field"><label for="farmer-name" data-i18n="farmer_name_label">Farmer full name</label><input class="field__input" id="farmer-name" required maxlength="255" placeholder="e.g., Musa Ibrahim" autocomplete="name"></div>
+              <div class="field"><label for="farmer-phone" data-i18n="farmer_phone_label">Phone number</label><input class="field__input" id="farmer-phone" type="tel" required maxlength="20" placeholder="e.g., 08031234567" autocomplete="tel"></div>
+              <div class="field"><label for="farmer-location" data-i18n="farmer_loc_label">Village / Town / LGA</label><input class="field__input" id="farmer-location" required maxlength="255" placeholder="e.g., Zaria, Kaduna"></div>
+              <div class="field"><label for="farmer-region" data-i18n="farmer_state_label">State</label><select class="field__input" id="farmer-region" required><option value="" data-i18n="farmer_state_opt">Select state</option></select></div>
             </div>
           </form>
-          <p class="integration-message">Photos are compressed automatically to save mobile data. Results save to your history.</p>
+          <p class="integration-message" data-i18n="diag_note">Photos are compressed automatically to save mobile data. Results save to your history.</p>
           <button class="btn btn--primary btn--lg diagnose-cta" id="diagnose-btn" type="button" disabled>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
-            Check My Crop
+            <span data-i18n="btn_check_crop">Check My Crop</span>
           </button>
         </div>
       </div>
@@ -136,8 +151,8 @@
 
       <div class="r-empty" id="r-empty" style="display:flex">
         <div class="r-empty__icon" aria-hidden="true"><svg width="56" height="56" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style="display:inline-block"><path d="M12 2C7 4 4 8 4 13c0 4 3.5 7 8 7s8-3 8-7c0-5-3-9-8-11Z" stroke="var(--leaf)" stroke-width="1.4" stroke-linejoin="round"/><path d="M12 20V9M12 9c-2 1.5-3.5 1.5-5 1M12 9c2 1.5 3.5 1.5 5 1" stroke="var(--leaf)" stroke-width="1.3" stroke-linecap="round"/></svg></div>
-        <h3 class="r-empty__title">Ready to check your crop</h3>
-        <p class="r-empty__desc">Add a crop photo on the left and tap <strong>Check My Crop</strong>. Treatment steps and nearby shops will appear here.</p>
+        <h3 class="r-empty__title" data-i18n="empty_title">Ready to check your crop</h3>
+        <p class="r-empty__desc" data-i18n="empty_desc">Add a crop photo on the left and tap Check My Crop. Treatment steps and nearby shops will appear here.</p>
       </div>
 
       <div class="r-loading" id="r-loading">
@@ -148,8 +163,8 @@
             <circle cx="12" cy="12" r="10" stroke-dasharray="4 4" opacity="0.3"/>
           </svg>
         </div>
-        <div class="r-loading__title">Checking your crop photo…</div>
-        <div class="r-loading__sub">Please wait a few seconds…</div>
+        <div class="r-loading__title" data-i18n="loading_title">Checking your crop photo…</div>
+        <div class="r-loading__sub" data-i18n="loading_sub">Please wait a few seconds…</div>
         <div class="r-loading__dots" aria-hidden="true">
           <div class="r-loading__dot"></div>
           <div class="r-loading__dot"></div>
@@ -161,23 +176,23 @@
         <div class="alert" style="background:rgba(232,69,69,0.07);border:1px solid rgba(232,69,69,0.2);border-radius:var(--r16);padding:var(--s5);display:flex;gap:var(--s3);align-items:flex-start">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--critical)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
           <div>
-            <strong style="color:var(--critical)">Could not check photo</strong>
+            <strong style="color:var(--critical)" data-i18n="err_title">Could not check photo</strong>
             <p id="error-msg" style="font-size:var(--small);color:var(--text-2);margin-top:4px">Something went wrong. Please try again.</p>
           </div>
         </div>
-        <button class="btn btn--ghost btn--sm" id="retry-btn" style="margin-top:var(--s4)">Try again</button>
+        <button class="btn btn--ghost btn--sm" id="retry-btn" style="margin-top:var(--s4)" data-i18n="btn_retry">Try again</button>
       </div>
 
       <div class="result-card" id="result-card">
         <div class="rc__header">
           <div class="rc__header-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--leaf)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 12 2 2 4-4"/><circle cx="12" cy="12" r="10"/></svg></div>
           <div style="flex:1;min-width:0">
-            <div class="rc__eyebrow" id="rc-eyebrow">Crop Result</div>
+            <div class="rc__eyebrow" id="rc-eyebrow" data-i18n="rc_found">Condition Found</div>
             <div class="rc__disease" id="rc-name">—</div>
           </div>
           <button class="btn btn--outline-leaf btn--sm speak-btn" id="speak-btn" type="button" aria-label="Listen to result aloud">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
-            <span id="speak-label">Listen</span>
+            <span id="speak-label" data-i18n="btn_listen">Listen</span>
           </button>
         </div>
 
@@ -194,7 +209,7 @@
               </svg>
               <div class="cring__label">
                 <div class="cring__val" id="conf-val">—</div>
-                <div class="cring__unit">match</div>
+                <div class="cring__unit" data-i18n="rc_match_unit">match</div>
               </div>
             </div>
             <div class="rc__model" id="rc-model">MODEL v1.0</div>
@@ -203,22 +218,26 @@
 
         <div class="rc__body">
           <div>
-            <div class="rc__section-label"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>What this means</div>
+            <div class="rc__section-label"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg><span data-i18n="rc_about">What this means</span></div>
             <p id="rc-desc" style="font-size:var(--small);color:var(--text-2);line-height:1.65">—</p>
           </div>
           <div>
-            <div class="rc__section-label"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 12 2 2 4-4M7.835 4.697a3.42 3.42 0 0 0 1.946-.806 3.42 3.42 0 0 1 4.438 0 3.42 3.42 0 0 0 1.946.806 3.42 3.42 0 0 1 3.138 3.138 3.42 3.42 0 0 0 .806 1.946 3.42 3.42 0 0 1 0 4.438 3.42 3.42 0 0 0-.806 1.946 3.42 3.42 0 0 1-3.138 3.138 3.42 3.42 0 0 0-1.946.806 3.42 3.42 0 0 1-4.438 0 3.42 3.42 0 0 0-1.946-.806 3.42 3.42 0 0 1-3.138-3.138 3.42 3.42 0 0 0-.806-1.946 3.42 3.42 0 0 1 0-4.438 3.42 3.42 0 0 0 .806-1.946 3.42 3.42 0 0 1 3.138-3.138z"/></svg>What to do next</div>
+            <div class="rc__section-label"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 12 2 2 4-4M7.835 4.697a3.42 3.42 0 0 0 1.946-.806 3.42 3.42 0 0 1 4.438 0 3.42 3.42 0 0 0 1.946.806 3.42 3.42 0 0 1 3.138 3.138 3.42 3.42 0 0 0 .806 1.946 3.42 3.42 0 0 1 0 4.438 3.42 3.42 0 0 0-.806 1.946 3.42 3.42 0 0 1-3.138 3.138 3.42 3.42 0 0 0-1.946.806 3.42 3.42 0 0 1-4.438 0 3.42 3.42 0 0 0-1.946-.806 3.42 3.42 0 0 1-3.138-3.138 3.42 3.42 0 0 0-.806-1.946 3.42 3.42 0 0 1 0-4.438 3.42 3.42 0 0 0 .806-1.946 3.42 3.42 0 0 1 3.138-3.138z"/></svg><span data-i18n="rc_treatment">What to do next</span></div>
             <div class="treatment-list" id="treatment-list"></div>
           </div>
           <div>
-            <div class="rc__section-label"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>Where to buy medicine nearby</div>
+            <div class="rc__section-label"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg><span data-i18n="rc_vendors">Where to buy medicine nearby</span></div>
             <div class="vendor-result-list" id="vendor-result-list"></div>
-            <a href="vendors.html" class="btn btn--outline-leaf btn--sm" style="margin-top:var(--s4);display:inline-flex">See all verified shops</a>
+            <a href="vendors.html" class="btn btn--outline-leaf btn--sm" style="margin-top:var(--s4);display:inline-flex" data-i18n="btn_all_vendors">See all verified shops</a>
           </div>
-          <p class="integration-message">Decision support only — confirm with an agricultural extension officer before applying pesticides.</p>
+          <p class="integration-message" data-i18n="rc_disclaimer">Decision support only — confirm with an agricultural extension officer before applying pesticides.</p>
           <div class="rc__actions">
-            <button class="btn btn--primary btn--sm" id="save-btn">View saved history</button>
-            <button class="btn btn--ghost btn--sm" id="new-diag-btn">Check another crop</button>
+            <a href="#" class="btn btn--wa btn--sm" id="share-wa-btn" target="_blank" rel="noopener noreferrer" hidden>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
+              <span data-i18n="btn_share_wa">Share on WhatsApp</span>
+            </a>
+            <button class="btn btn--primary btn--sm" id="save-btn" data-i18n="btn_history">View saved history</button>
+            <button class="btn btn--ghost btn--sm" id="new-diag-btn" data-i18n="btn_new_scan">Check another crop</button>
           </div>
         </div>
       </div>
@@ -232,6 +251,7 @@
 
 <script src="js/config.js"></script>
 <script src="js/api.js"></script>
+<script src="js/i18n.js"></script>
 <script src="js/cursor.js"></script>
 <script src="js/field.js"></script>
 <script src="js/nav-tilt.js"></script>

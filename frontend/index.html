@@ -36,12 +36,12 @@
       </a>
 
       <ul class="nav__links" id="nav-links" role="list">
-        <li><a href="index.html"    class="nav__link is-active">Home</a></li>
-        <li><a href="diagnose.html" class="nav__link">Diagnose</a></li>
-        <li><a href="history.html"  class="nav__link">History</a></li>
-        <li><a href="diseases.html" class="nav__link">Diseases</a></li>
-        <li><a href="vendors.html"  class="nav__link">Vendors</a></li>
-        <li><a href="diagnose.html" class="nav__cta nav__link">Run Diagnosis</a></li>
+        <li><a href="index.html"    class="nav__link is-active" data-i18n="nav_home">Home</a></li>
+        <li><a href="diagnose.html" class="nav__link" data-i18n="nav_diagnose">Diagnose</a></li>
+        <li><a href="history.html"  class="nav__link" data-i18n="nav_history">History</a></li>
+        <li><a href="diseases.html" class="nav__link" data-i18n="nav_diseases">Diseases</a></li>
+        <li><a href="vendors.html"  class="nav__link" data-i18n="nav_vendors">Vendors</a></li>
+        <li><a href="diagnose.html" class="nav__cta nav__link" data-i18n="nav_cta">Check Crop</a></li>
       </ul>
 
       <button class="nav__burger" id="nav-burger" aria-expanded="false" aria-controls="nav-links" aria-label="Toggle navigation">
@@ -76,23 +76,23 @@
           <span class="word hero__title--gold"><span class="inner">listen.</span></span>
         </h1>
 
-        <p class="hero__sub">
+        <p class="hero__sub" data-i18n="home_sub">
           Take a photo of cashew, cassava, maize, or tomato. AgriGani tells you what is wrong, how to treat it, and nearby shops with medicine.
         </p>
 
         <div class="hero__crops" aria-label="Supported crops">
-          <span class="hero__crop-pill">Cashew</span>
-          <span class="hero__crop-pill">Cassava</span>
-          <span class="hero__crop-pill">Maize</span>
-          <span class="hero__crop-pill">Tomato</span>
+          <span class="hero__crop-pill" data-i18n="crop_cashew">Cashew</span>
+          <span class="hero__crop-pill" data-i18n="crop_cassava">Cassava</span>
+          <span class="hero__crop-pill" data-i18n="crop_maize">Maize</span>
+          <span class="hero__crop-pill" data-i18n="crop_tomato">Tomato</span>
         </div>
 
         <div class="hero__actions">
           <a href="diagnose.html" class="btn btn--primary btn--lg">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
-            Check Your Crop
+            <span data-i18n="home_cta">Check Your Crop</span>
           </a>
-          <a href="#process" class="btn btn--ghost btn--lg">How it works</a>
+          <a href="#process" class="btn btn--ghost btn--lg" data-i18n="home_how">How it works</a>
         </div>
       </div>
 
@@ -295,6 +295,7 @@
 
 <script src="js/config.js"></script>
 <script src="js/api.js"></script>
+<script src="js/i18n.js"></script>
 <script src="js/cursor.js"></script>
 <script src="js/field.js"></script>
 <script src="js/nav-tilt.js"></script>

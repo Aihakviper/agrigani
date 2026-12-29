@@ -505,6 +505,24 @@
   padding-top: var(--s2);
   border-top: 1px solid var(--b-sub);
 }
+.farmer-search-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+}
+.farmer-count {
+  font-family: var(--f-data);
+  font-size: 11px;
+  color: var(--leaf);
+}
+.farmer-select-row {
+  display: flex;
+  gap: var(--s2);
+  align-items: stretch;
+}
+.farmer-select-row .field__input { flex: 1; min-width: 0; }
+.farmer-new-btn { flex-shrink: 0; padding-inline: 12px; }
 .diagnose-cta { min-height: 52px; font-size: 1rem; }
 
 .speak-btn {

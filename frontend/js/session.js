@@ -13,14 +13,19 @@
       pwToggle.textContent = showing ? 'Show' : 'Hide';
     });
   }
+  function syncAuthLabels() {
+    const t = window.AgriI18n ? window.AgriI18n.t : (k => k);
+    button.textContent = register ? t('login_title_up') : t('login_title_in');
+    toggle.textContent = register ? t('login_switch_in') : t('login_switch_up');
+    document.getElementById('account-title').textContent = button.textContent;
+  }
   toggle.addEventListener('click', () => {
     register = !register;
-    button.textContent = register ? 'Create account' : 'Sign in';
-    toggle.textContent = register ? 'Already registered? Sign in' : 'New here? Create an account';
-    document.getElementById('account-title').textContent = button.textContent;
+    syncAuthLabels();
     form.elements.password.autocomplete = register ? 'new-password' : 'current-password';
     error.textContent = '';
   });
+  window.addEventListener('agrigani:langchange', syncAuthLabels);
   form.addEventListener('submit', async event => {
     event.preventDefault(); button.disabled = true; error.textContent = '';
     try {
