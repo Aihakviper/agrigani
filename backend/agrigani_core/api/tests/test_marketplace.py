@@ -14,6 +14,7 @@ from agrigani_core.core.models import (
     Product,
     Treatment,
     Vendor,
+    VendorInquiry,
     VendorProduct,
 )
 
@@ -199,3 +200,97 @@ class MarketplaceApiTests(TestCase):
             in_stock=True,
         )
         self.assertEqual(recommendation.matched_products.count(), 1)
+
+
+    def test_diagnosis_recommendation_ranks_by_gps_distance(self):
+        self.verified_vendor.latitude = Decimal('10.620000')
+        self.verified_vendor.longitude = Decimal('7.520000')
+        self.verified_vendor.rating = Decimal('4.90')
+        self.verified_vendor.save(update_fields=['latitude', 'longitude', 'rating'])
+
+        closer_vendor = Vendor.objects.create(
+            name='Closer Kaduna Dealer',
+            vendor_type='AGRO_DEALER',
+            phone_number='08000000009',
+            address='Near Farm Road',
+            location='Kaduna',
+            region_code='NG-KD',
+            latitude=Decimal('10.525000'),
+            longitude=Decimal('7.440000'),
+            is_verified=True,
+            rating=Decimal('4.10'),
+        )
+        VendorProduct.objects.create(
+            vendor=closer_vendor,
+            product=self.product,
+            price=Decimal('4300.00'),
+            in_stock=True,
+        )
+
+        user = get_user_model().objects.create_user('geo-test', password='password')
+        farmer = Farmer.objects.create(
+            user=user,
+            full_name='Geo Farmer',
+            phone_number='08000000010',
+            location='Kaduna',
+            region_code='NG-KD',
+        )
+        diagnosis = Diagnosis.objects.create(
+            farmer=farmer,
+            disease=self.disease,
+            image_url='http://example.com/leaf.jpg',
+            confidence_score=Decimal('92.00'),
+            region_code='NG-KD',
+            latitude=Decimal('10.523100'),
+            longitude=Decimal('7.438300'),
+        )
+
+        DiagnosisViewSet()._recommend_vendors(diagnosis, 'NG-KD')
+
+        recs = list(DiagnosisVendor.objects.filter(diagnosis=diagnosis).order_by('distance_km'))
+        self.assertEqual(len(recs), 2)
+        self.assertEqual(recs[0].vendor, closer_vendor)
+        self.assertEqual(recs[1].vendor, self.verified_vendor)
+        self.assertIsNotNone(recs[0].distance_km)
+        self.assertLess(recs[0].distance_km, recs[1].distance_km)
+
+    def test_vendor_inquiry_tracking_and_admin_summary(self):
+        # Anonymous directory click succeeds for verified vendor
+        anon_res = self.client.post(
+            reverse('vendor-inquiry-list'),
+            {
+                'vendor_id': self.verified_vendor.id,
+                'product_id': self.product.id,
+                'channel': 'WHATSAPP',
+                'source': 'DIRECTORY',
+            },
+            format='json',
+        )
+        self.assertEqual(anon_res.status_code, 201)
+        self.assertEqual(VendorInquiry.objects.count(), 1)
+
+        # Unverified vendor is rejected
+        bad_res = self.client.post(
+            reverse('vendor-inquiry-list'),
+            {'vendor_id': self.unverified_vendor.id, 'channel': 'CALL'},
+            format='json',
+        )
+        self.assertEqual(bad_res.status_code, 400)
+
+        # Summary endpoint is blocked for anonymous and regular users
+        self.assertIn(self.client.get(reverse('vendor-inquiry-summary')).status_code, (401, 403))
+
+        staff = get_user_model().objects.create_user(
+            'admin-lead', password='password123', is_staff=True
+        )
+        login_res = self.client.post(
+            reverse('login'),
+            {'username': 'admin-lead', 'password': 'password123'},
+            format='json',
+        )
+        self.client.credentials(HTTP_AUTHORIZATION='Bearer ' + login_res.data['token'])
+        summary = self.client.get(reverse('vendor-inquiry-summary'))
+        self.assertEqual(summary.status_code, 200)
+        self.assertEqual(summary.data['total_inquiries'], 1)
+        self.assertEqual(summary.data['by_channel'], [{'channel': 'WHATSAPP', 'count': 1}])
+        self.assertEqual(summary.data['by_vendor'][0]['vendor_name'], 'Verified Agro Dealer')

@@ -287,3 +287,57 @@ class DiagnosisVendor(models.Model):
     
     def __str__(self):
         return f"Diagnosis #{self.diagnosis.id} -> {self.vendor.name}"
+
+
+
+class VendorInquiry(models.Model):
+    """Tracks farmer/agent lead clicks (WhatsApp, Call, Directions) to verified vendors."""
+
+    CHANNEL_CHOICES = [
+        ('WHATSAPP', 'WhatsApp'),
+        ('CALL', 'Phone Call'),
+        ('DIRECTIONS', 'Directions'),
+    ]
+    SOURCE_CHOICES = [
+        ('DIAGNOSIS', 'Diagnosis Result'),
+        ('DIRECTORY', 'Vendor Directory'),
+    ]
+
+    vendor = models.ForeignKey(Vendor, on_delete=models.CASCADE, related_name='inquiries')
+    diagnosis = models.ForeignKey(
+        Diagnosis,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='inquiries',
+    )
+    product = models.ForeignKey(
+        Product,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='inquiries',
+    )
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='vendor_inquiries',
+    )
+    channel = models.CharField(max_length=20, choices=CHANNEL_CHOICES, default='WHATSAPP')
+    source = models.CharField(max_length=20, choices=SOURCE_CHOICES, default='DIAGNOSIS')
+    region_code = models.CharField(max_length=50, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'vendor_inquiries'
+        ordering = ['-created_at']
+        indexes = [
+            models.Index(fields=['vendor', '-created_at']),
+            models.Index(fields=['channel', '-created_at']),
+            models.Index(fields=['region_code', '-created_at']),
+        ]
+
+    def __str__(self):
+        return f"{self.channel} -> {self.vendor.name} ({self.created_at:%Y-%m-%d})"

@@ -133,9 +133,17 @@
     }
 
     const foot = el('div', 'vc__foot');
+    function bindTrack(link, channel) {
+      link.addEventListener('click', () => {
+        if (vendor.id && window.AgriAPI && AgriAPI.trackInquiry) {
+          AgriAPI.trackInquiry({ vendor_id: vendor.id, channel, source: 'DIRECTORY' });
+        }
+      });
+    }
     if (vendor.phone_number) {
       const callLink = el('a', 'btn btn--primary btn--sm', 'Call now');
       callLink.href = 'tel:' + vendor.phone_number;
+      bindTrack(callLink, 'CALL');
       foot.append(callLink);
 
       let digits = String(vendor.phone_number).replace(/\D+/g, '');
@@ -148,6 +156,7 @@
         );
         waLink.target = '_blank';
         waLink.rel = 'noopener noreferrer';
+        bindTrack(waLink, 'WHATSAPP');
         foot.append(waLink);
       }
     }
@@ -155,6 +164,7 @@
     dirLink.href = directionsUrl(vendor);
     dirLink.target = '_blank';
     dirLink.rel = 'noopener noreferrer';
+    bindTrack(dirLink, 'DIRECTIONS');
     foot.append(dirLink);
 
     card.append(head, body, foot);

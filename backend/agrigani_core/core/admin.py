@@ -5,7 +5,7 @@ Admin configuration for AgriGani Core models.
 from django.contrib import admin
 from .models import (
     Diagnosis, DiagnosisVendor, Disease, Farmer, Product, Treatment,
-    Vendor, VendorProduct,
+    Vendor, VendorInquiry, VendorProduct,
 )
 
 
@@ -75,3 +75,13 @@ class DiagnosisVendorAdmin(admin.ModelAdmin):
     list_filter = ['created_at']
     search_fields = ['diagnosis__id', 'vendor__name']
     ordering = ['diagnosis', 'distance_km']
+
+
+
+@admin.register(VendorInquiry)
+class VendorInquiryAdmin(admin.ModelAdmin):
+    list_display = ['vendor', 'channel', 'source', 'product', 'region_code', 'user', 'created_at']
+    list_filter = ['channel', 'source', 'region_code', 'created_at']
+    search_fields = ['vendor__name', 'product__name', 'user__username']
+    ordering = ['-created_at']
+    readonly_fields = ['vendor', 'diagnosis', 'product', 'user', 'channel', 'source', 'region_code', 'created_at']

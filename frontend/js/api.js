@@ -58,7 +58,21 @@
     const url = new URL(path || '', root.origin);
     return ['http:', 'https:'].includes(url.protocol) ? url.href : '';
   }
-  window.AgriAPI = {request, list, json, requireAuth, media,
+  function trackInquiry(payload) {
+    try {
+      const url = new URL('inquiries/', root);
+      const headers = new Headers({'Content-Type': 'application/json'});
+      const token = sessionStorage.getItem(tokenKey);
+      if (token) headers.set('Authorization', `Bearer ${token}`);
+      fetch(url, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(payload || {}),
+        keepalive: true
+      }).catch(() => {});
+    } catch (_) {}
+  }
+  window.AgriAPI = {request, list, json, requireAuth, media, trackInquiry,
     setSession: session => { sessionStorage.setItem(tokenKey, session.token); }};
   const nav = document.getElementById('nav-links');
   if (nav) {

@@ -2,12 +2,13 @@
 API Views for AgriGani Core.
 """
 
+from decimal import Decimal
 import logging
 from datetime import datetime, timedelta, timezone
 
-from rest_framework import viewsets, status
+from rest_framework import mixins, viewsets, status
 from rest_framework.decorators import action, api_view
-from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.permissions import AllowAny, IsAdminUser, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 from django.conf import settings
@@ -22,7 +23,7 @@ import jwt
 
 from agrigani_core.core.models import (
     Diagnosis, DiagnosisVendor, Disease, Farmer, Product, Treatment,
-    Vendor, VendorProduct,
+    Vendor, VendorInquiry, VendorProduct,
 )
 from .serializers import (
     FarmerSerializer, DiseaseSerializer, DiseaseListSerializer,
@@ -30,10 +31,12 @@ from .serializers import (
     DiagnosisListSerializer, DiagnosisCreateSerializer,
     LoginSerializer, PasswordResetConfirmSerializer,
     PasswordResetRequestSerializer, ProductSerializer, RegisterSerializer,
-    UserSerializer, VendorProductSerializer,
+    UserSerializer, VendorInquiryCreateSerializer, VendorInquirySerializer,
+    VendorProductSerializer,
 )
 from .authentication import JWTAuthentication
 from .crop_catalog import get_canonical_crop_class_name, get_crop_catalog_entry
+from .geo import haversine_km
 from .storage_service import ObjectStorageService
 from .ml_service import MLRejectedImageError, MLServiceClient, MockMLServiceClient
 
@@ -546,19 +549,54 @@ class DiagnosisViewSet(viewsets.ModelViewSet):
         return disease
     
     def _recommend_vendors(self, diagnosis, region_code):
-        """Link verified regional vendors carrying a relevant in-stock product."""
-        vendors = Vendor.objects.filter(
-            region_code=region_code,
-            is_verified=True,
-            inventory__in_stock=True,
-            inventory__product__is_active=True,
-            inventory__product__treatments__disease=diagnosis.disease,
-        ).distinct().order_by('-rating', 'name')[:5]
+        """Link verified regional vendors carrying a relevant in-stock product, ranked by distance when GPS is available."""
+        candidates = list(
+            Vendor.objects.filter(
+                region_code=region_code,
+                is_verified=True,
+                inventory__in_stock=True,
+                inventory__product__is_active=True,
+                inventory__product__treatments__disease=diagnosis.disease,
+            ).distinct()
+        )
 
-        for vendor in vendors:
+        ranked = []
+        has_diag_coords = diagnosis.latitude is not None and diagnosis.longitude is not None
+        for vendor in candidates:
+            dist = (
+                haversine_km(
+                    diagnosis.latitude,
+                    diagnosis.longitude,
+                    vendor.latitude,
+                    vendor.longitude,
+                )
+                if has_diag_coords
+                else None
+            )
+            ranked.append((vendor, dist))
+
+        if has_diag_coords:
+            ranked.sort(
+                key=lambda item: (
+                    item[1] is None,
+                    item[1] if item[1] is not None else Decimal('999999'),
+                    -(item[0].rating if item[0].rating is not None else Decimal('0')),
+                    item[0].name,
+                )
+            )
+        else:
+            ranked.sort(
+                key=lambda item: (
+                    -(item[0].rating if item[0].rating is not None else Decimal('0')),
+                    item[0].name,
+                )
+            )
+
+        for vendor, dist in ranked[:5]:
             recommendation = DiagnosisVendor.objects.create(
                 diagnosis=diagnosis,
                 vendor=vendor,
+                distance_km=dist,
             )
             matches = VendorProduct.objects.filter(
                 vendor=vendor,
@@ -594,4 +632,67 @@ class DiagnosisViewSet(viewsets.ModelViewSet):
             'total_diagnoses': total_diagnoses,
             'disease_breakdown': disease_stats,
             'recent_diagnoses': recent_diagnoses
+        })
+
+
+
+class VendorInquiryViewSet(mixins.CreateModelMixin, viewsets.GenericViewSet):
+    """Logs farmer/agent WhatsApp, Call, and Directions lead clicks to verified vendors."""
+
+    queryset = VendorInquiry.objects.select_related('vendor', 'product', 'diagnosis')
+    authentication_classes = [JWTAuthentication]
+    permission_classes = [AllowAny]
+
+    def get_serializer_class(self):
+        if self.action == 'create':
+            return VendorInquiryCreateSerializer
+        return VendorInquirySerializer
+
+    def create(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data, context={'request': request})
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        vendor = data['vendor']
+        diagnosis = data.get('diagnosis')
+        user = request.user if request.user and request.user.is_authenticated else None
+
+        inquiry = VendorInquiry.objects.create(
+            vendor=vendor,
+            diagnosis=diagnosis,
+            product=data.get('product'),
+            user=user,
+            channel=data['channel'],
+            source=data['source'],
+            region_code=(diagnosis.region_code if diagnosis and diagnosis.region_code else vendor.region_code),
+        )
+        return Response(VendorInquirySerializer(inquiry).data, status=status.HTTP_201_CREATED)
+
+    @action(detail=False, methods=['get'], permission_classes=[IsAdminUser])
+    def summary(self, request):
+        """Admin-only lead metrics grouped by channel and vendor."""
+        qs = VendorInquiry.objects.all()
+        region_code = request.query_params.get('region_code')
+        if region_code:
+            qs = qs.filter(region_code=region_code)
+
+        by_channel = list(
+            qs.values('channel').annotate(count=Count('id')).order_by('-count', 'channel')
+        )
+        by_vendor = list(
+            qs.values('vendor_id', 'vendor__name', 'vendor__region_code')
+            .annotate(count=Count('id'))
+            .order_by('-count', 'vendor__name')[:25]
+        )
+        return Response({
+            'total_inquiries': qs.count(),
+            'by_channel': by_channel,
+            'by_vendor': [
+                {
+                    'vendor_id': row['vendor_id'],
+                    'vendor_name': row['vendor__name'],
+                    'region_code': row['vendor__region_code'],
+                    'count': row['count'],
+                }
+                for row in by_vendor
+            ],
         })

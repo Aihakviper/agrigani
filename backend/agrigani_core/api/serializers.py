@@ -2,6 +2,7 @@
 Serializers for AgriGani Core API.
 """
 
+from django.db.models import F
 from rest_framework import serializers
 from django.contrib.auth import authenticate, get_user_model
 from django.contrib.auth.tokens import default_token_generator
@@ -9,7 +10,7 @@ from django.utils.encoding import force_str
 from django.utils.http import urlsafe_base64_decode
 from agrigani_core.core.models import (
     Diagnosis, DiagnosisVendor, Disease, Farmer, Product, Treatment,
-    Vendor, VendorProduct,
+    Vendor, VendorInquiry, VendorProduct,
 )
 
 
@@ -97,12 +98,12 @@ class PasswordResetConfirmSerializer(serializers.Serializer):
 
 class FarmerSerializer(serializers.ModelSerializer):
     """Serializer for Farmer model."""
-    
+
     class Meta:
         model = Farmer
         fields = [
             'id', 'full_name', 'phone_number', 'email', 'location',
-            'region_code', 'gender', 'farm_size_hectares', 
+            'region_code', 'gender', 'farm_size_hectares',
             'created_at', 'updated_at'
         ]
         read_only_fields = ['id', 'created_at', 'updated_at']
@@ -110,12 +111,12 @@ class FarmerSerializer(serializers.ModelSerializer):
 
 class TreatmentSerializer(serializers.ModelSerializer):
     """Serializer for Treatment model."""
-    
+
     class Meta:
         model = Treatment
         fields = [
             'id', 'medicine_name', 'active_ingredient', 'dosage',
-            'application_method', 'frequency', 'duration', 
+            'application_method', 'frequency', 'duration',
             'precautions', 'effectiveness_rating'
         ]
 
@@ -123,7 +124,7 @@ class TreatmentSerializer(serializers.ModelSerializer):
 class DiseaseSerializer(serializers.ModelSerializer):
     """Serializer for Disease model."""
     treatments = TreatmentSerializer(many=True, read_only=True)
-    
+
     class Meta:
         model = Disease
         fields = [
@@ -137,7 +138,7 @@ class DiseaseSerializer(serializers.ModelSerializer):
 class DiseaseListSerializer(serializers.ModelSerializer):
     """Lightweight serializer for disease listings."""
     treatments = TreatmentSerializer(many=True, read_only=True)
-    
+
     class Meta:
         model = Disease
         fields = [
@@ -149,6 +150,7 @@ class DiseaseListSerializer(serializers.ModelSerializer):
 class VendorSerializer(serializers.ModelSerializer):
     """Serializer for Vendor model."""
     inventory = serializers.SerializerMethodField()
+    distance_km = serializers.SerializerMethodField()
 
     def get_inventory(self, vendor):
         if hasattr(vendor, 'active_inventory'):
@@ -160,13 +162,17 @@ class VendorSerializer(serializers.ModelSerializer):
             ).select_related('product').prefetch_related('product__treatments__disease')
         return VendorProductSerializer(inventory, many=True).data
 
+    def get_distance_km(self, vendor):
+        dist = getattr(vendor, 'distance_km', None)
+        return str(dist) if dist is not None else None
+
     class Meta:
         model = Vendor
         fields = [
             'id', 'name', 'vendor_type', 'phone_number', 'email',
-            'address', 'location', 'region_code', 
+            'address', 'location', 'region_code',
             'latitude', 'longitude', 'is_verified', 'rating',
-            'inventory', 'created_at', 'updated_at'
+            'distance_km', 'inventory', 'created_at', 'updated_at'
         ]
         read_only_fields = fields
 
@@ -210,7 +216,7 @@ class DiagnosisVendorSerializer(serializers.ModelSerializer):
     """Serializer for recommended vendors in diagnosis."""
     vendor = VendorSerializer(read_only=True)
     matched_products = VendorProductSerializer(many=True, read_only=True)
-    
+
     class Meta:
         model = DiagnosisVendor
         fields = ['vendor', 'distance_km', 'matched_products']
@@ -221,8 +227,14 @@ class DiagnosisSerializer(serializers.ModelSerializer):
     farmer_name = serializers.CharField(source='farmer.full_name', read_only=True)
     disease_name = serializers.CharField(source='disease.name', read_only=True)
     disease_details = DiseaseSerializer(source='disease', read_only=True)
-    recommended_vendors = DiagnosisVendorSerializer(many=True, read_only=True)
-    
+    recommended_vendors = serializers.SerializerMethodField()
+
+    def get_recommended_vendors(self, diagnosis):
+        qs = diagnosis.recommended_vendors.select_related('vendor').prefetch_related(
+            'matched_products__product__treatments__disease'
+        ).order_by(F('distance_km').asc(nulls_last=True), '-vendor__rating', 'vendor__name')
+        return DiagnosisVendorSerializer(qs, many=True).data
+
     class Meta:
         model = Diagnosis
         fields = [
@@ -239,7 +251,7 @@ class DiagnosisListSerializer(serializers.ModelSerializer):
     """Lightweight serializer for diagnosis listings."""
     farmer_name = serializers.CharField(source='farmer.full_name', read_only=True)
     disease_name = serializers.CharField(source='disease.name', read_only=True)
-    
+
     class Meta:
         model = Diagnosis
         fields = [
@@ -256,36 +268,98 @@ class DiagnosisCreateSerializer(serializers.Serializer):
     location = serializers.CharField(required=False, allow_blank=True)
     region_code = serializers.CharField(required=False, allow_blank=True)
     latitude = serializers.DecimalField(
-        max_digits=9, 
-        decimal_places=6, 
-        required=False, 
+        max_digits=9,
+        decimal_places=6,
+        required=False,
         allow_null=True
     )
     longitude = serializers.DecimalField(
-        max_digits=9, 
-        decimal_places=6, 
-        required=False, 
+        max_digits=9,
+        decimal_places=6,
+        required=False,
         allow_null=True
     )
     notes = serializers.CharField(required=False, allow_blank=True)
-    
+
     def validate_image(self, value):
         """Validate uploaded image."""
         # Check file size (5MB max)
         if value.size > 5 * 1024 * 1024:
             raise serializers.ValidationError("Image file size cannot exceed 5MB")
-        
+
         # Check file type
         allowed_types = ['image/jpeg', 'image/png', 'image/jpg']
         if value.content_type not in allowed_types:
             raise serializers.ValidationError(
                 f"Only JPEG and PNG images are allowed. Got: {value.content_type}"
             )
-        
+
         return value
-    
+
     def validate_farmer_id(self, value):
         """Validate farmer exists."""
         if not Farmer.objects.filter(id=value).exists():
             raise serializers.ValidationError(f"Farmer with ID {value} does not exist")
         return value
+
+
+
+class VendorInquiryCreateSerializer(serializers.Serializer):
+    """Validates a farmer/agent lead click event to a verified vendor."""
+
+    vendor_id = serializers.IntegerField(required=True)
+    diagnosis_id = serializers.IntegerField(required=False, allow_null=True)
+    product_id = serializers.IntegerField(required=False, allow_null=True)
+    channel = serializers.ChoiceField(
+        choices=[c[0] for c in VendorInquiry.CHANNEL_CHOICES],
+        default='WHATSAPP',
+    )
+    source = serializers.ChoiceField(
+        choices=[s[0] for s in VendorInquiry.SOURCE_CHOICES],
+        default='DIAGNOSIS',
+    )
+
+    def validate_vendor_id(self, value):
+        vendor = Vendor.objects.filter(id=value, is_verified=True).first()
+        if not vendor:
+            raise serializers.ValidationError("Verified vendor not found.")
+        self._vendor = vendor
+        return value
+
+    def validate_product_id(self, value):
+        if value is None:
+            return None
+        product = Product.objects.filter(id=value, is_active=True).first()
+        if not product:
+            raise serializers.ValidationError("Product not found.")
+        self._product = product
+        return value
+
+    def validate(self, attrs):
+        request = self.context.get('request')
+        user = getattr(request, 'user', None)
+        diagnosis = None
+        diagnosis_id = attrs.get('diagnosis_id')
+        if diagnosis_id is not None:
+            if user and user.is_authenticated:
+                diagnosis = Diagnosis.objects.filter(id=diagnosis_id, farmer__user=user).first()
+            else:
+                diagnosis = None
+        attrs['vendor'] = self._vendor
+        attrs['product'] = getattr(self, '_product', None)
+        attrs['diagnosis'] = diagnosis
+        return attrs
+
+
+class VendorInquirySerializer(serializers.ModelSerializer):
+    """Read shape for a logged vendor lead inquiry."""
+
+    vendor_name = serializers.CharField(source='vendor.name', read_only=True)
+
+    class Meta:
+        model = VendorInquiry
+        fields = [
+            'id', 'vendor', 'vendor_name', 'diagnosis', 'product',
+            'channel', 'source', 'region_code', 'created_at',
+        ]
+        read_only_fields = fields

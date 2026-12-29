@@ -98,7 +98,12 @@
       share_match: 'Confidence',
       share_steps: 'Treatment',
       share_shop: 'Nearby Shop',
-      spoken_intro: 'AgriGani result'
+      spoken_intro: 'AgriGani result',
+      btn_gps: 'Use GPS for nearest shops',
+      gps_locating: 'Finding location…',
+      gps_ready: 'GPS ready',
+      gps_denied: 'GPS unavailable — using state instead',
+      km_away: '{km} km away'
     },
     ha: {
       nav_home: 'Gida',
@@ -186,7 +191,12 @@
       share_match: 'Tabbaci',
       share_steps: 'Magani',
       share_shop: 'Shagon Magani',
-      spoken_intro: 'Sakamakon AgriGani'
+      spoken_intro: 'Sakamakon AgriGani',
+      btn_gps: 'Yi amfani da GPS don shaguna mafi kusa',
+      gps_locating: 'Ana neman wuri…',
+      gps_ready: 'An samu GPS',
+      gps_denied: 'GPS bai samu ba — za a yi amfani da jiha',
+      km_away: 'nisan km {km}'
     },
     pcm: {
       nav_home: 'Home',
@@ -274,7 +284,12 @@
       share_match: 'How sure',
       share_steps: 'Treatment',
       share_shop: 'Nearby Shop',
-      spoken_intro: 'AgriGani result'
+      spoken_intro: 'AgriGani result',
+      btn_gps: 'Use GPS find nearest shop',
+      gps_locating: 'Dey find location…',
+      gps_ready: 'GPS ready',
+      gps_denied: 'No GPS — we go use your state',
+      km_away: '{km} km away'
     }
   };
 

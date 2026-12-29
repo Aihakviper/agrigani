@@ -51,8 +51,11 @@
   var farmerSearch = document.getElementById('farmer-search');
   var farmerCount = document.getElementById('farmer-count');
   var newFarmerBtn = document.getElementById('new-farmer-btn');
+  var gpsBtn = document.getElementById('gps-btn');
+  var gpsStatus = document.getElementById('gps-status');
 
   var selectedFile = null;
+  var capturedCoords = null;
 
   if (!chamber) return;
 
@@ -260,6 +263,36 @@
     });
   }
 
+  if (gpsBtn) {
+    if (!navigator.geolocation) {
+      gpsBtn.hidden = true;
+    } else {
+      gpsBtn.addEventListener('click', () => {
+        if (busy) return;
+        gpsBtn.disabled = true;
+        if (gpsStatus) gpsStatus.textContent = t('gps_locating');
+        navigator.geolocation.getCurrentPosition(
+          pos => {
+            capturedCoords = {
+              latitude: Number(pos.coords.latitude).toFixed(6),
+              longitude: Number(pos.coords.longitude).toFixed(6)
+            };
+            gpsBtn.classList.add('is-active');
+            gpsBtn.disabled = false;
+            if (gpsStatus) gpsStatus.textContent = `${t('gps_ready')} (${Number(capturedCoords.latitude).toFixed(2)}, ${Number(capturedCoords.longitude).toFixed(2)})`;
+          },
+          () => {
+            capturedCoords = null;
+            gpsBtn.classList.remove('is-active');
+            gpsBtn.disabled = false;
+            if (gpsStatus) gpsStatus.textContent = t('gps_denied');
+          },
+          { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 }
+        );
+      });
+    }
+  }
+
   async function loadFarmers() {
     diagnoseBtn.disabled = true;
     try {
@@ -316,6 +349,10 @@
       const fd = new FormData();
       fd.append('image', uploadFile);
       fd.append('farmer_id', farmerId);
+      if (capturedCoords) {
+        fd.append('latitude', capturedCoords.latitude);
+        fd.append('longitude', capturedCoords.longitude);
+      }
       const data = await AgriAPI.request('diagnoses/', { method: 'POST', body: fd });
       renderResult(data);
       setState('result');
@@ -495,7 +532,12 @@
         var v = item.vendor || {};
         var products = Array.isArray(item.matched_products) ? item.matched_products : [];
         var init = (v.name || 'AG').split(/\s+/).filter(Boolean).map(function (w) { return w[0]; }).join('').slice(0, 2).toUpperCase();
-        var firstProduct = products[0] && products[0].product ? products[0].product.name : '';
+        var firstProductObj = products[0] && products[0].product ? products[0].product : null;
+        var firstProduct = firstProductObj ? firstProductObj.name : '';
+        var firstProductId = firstProductObj && firstProductObj.id ? firstProductObj.id : '';
+        var distHtml = (item.distance_km !== null && item.distance_km !== undefined && item.distance_km !== '')
+          ? '<span class="vri__dist">' + esc(t('km_away', { km: Number(item.distance_km).toFixed(1) })) + '</span>'
+          : '';
         var waMsg = 'Hello ' + (v.name || '') + ', I checked my crop on AgriGani (' + cleanName + ').' +
           (firstProduct ? ' Do you have ' + firstProduct + ' in stock?' : ' What medicine do you have available?');
         var waUrl = toWhatsAppUrl(v.phone_number, waMsg);
@@ -518,11 +560,25 @@
           '<div class="vri__top">' +
           '<div class="vri__av">' + esc(init || 'AG') + '</div>' +
           '<div class="vri__info"><div class="vri__name">' + esc(v.name || 'Unknown') + '</div>' +
-          '<div class="vri__loc">' + esc(v.location || '—') + '</div></div>' +
+          '<div class="vri__loc">' + esc(v.location || '—') + distHtml + '</div></div>' +
           '<div class="vri__actions">' +
-          (waUrl ? '<a href="' + esc(waUrl) + '" target="_blank" rel="noopener noreferrer" class="vri__wa">WhatsApp</a>' : '') +
-          '<a href="tel:' + esc(v.phone_number || '') + '" class="vri__call">' + esc(v.phone_number || 'Call') + '</a>' +
+          (waUrl ? '<a href="' + esc(waUrl) + '" target="_blank" rel="noopener noreferrer" class="vri__wa" data-track-vendor="' + esc(v.id || '') + '" data-track-product="' + esc(firstProductId) + '" data-track-channel="WHATSAPP">WhatsApp</a>' : '') +
+          '<a href="tel:' + esc(v.phone_number || '') + '" class="vri__call" data-track-vendor="' + esc(v.id || '') + '" data-track-product="' + esc(firstProductId) + '" data-track-channel="CALL">' + esc(v.phone_number || 'Call') + '</a>' +
           '</div></div>' + productsHtml + '</div>');
+      });
+      vList.querySelectorAll('[data-track-vendor]').forEach(function (link) {
+        link.addEventListener('click', function () {
+          var vendorId = Number(link.dataset.trackVendor);
+          if (!vendorId || !AgriAPI.trackInquiry) return;
+          var payload = {
+            vendor_id: vendorId,
+            diagnosis_id: data.id || null,
+            channel: link.dataset.trackChannel || 'WHATSAPP',
+            source: 'DIAGNOSIS'
+          };
+          if (link.dataset.trackProduct) payload.product_id = Number(link.dataset.trackProduct);
+          AgriAPI.trackInquiry(payload);
+        });
       });
       if (!data.recommended_vendors || !data.recommended_vendors.length) {
         vList.innerHTML = '<p style="font-size:var(--small);color:var(--text-3)">' + esc(t('no_vendors')) + '</p>';
