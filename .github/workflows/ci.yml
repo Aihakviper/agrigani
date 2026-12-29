@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+    branches: [main, mvp-development, integration/frontend-api]
+  pull_request:
+
+jobs:
+  backend-and-frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install Django backend dependencies
+        run: python -m pip install --upgrade pip -r backend/requirements.txt
+
+      - name: Run Django system checks and API tests
+        run: |
+          python backend/manage.py check
+          python backend/manage.py test agrigani_core.api.tests --noinput
+
+      - name: Verify production Django deploy check
+        env:
+          DEBUG: "False"
+          DJANGO_SECRET_KEY: "ci-only-test-secret-key-not-for-production-0123456789abcdef"
+          ALLOWED_HOSTS: "api.example.com"
+        run: python backend/manage.py check --deploy --fail-level ERROR
+
+      - name: Check frontend JavaScript syntax
+        run: |
+          for f in frontend/js/*.js; do
+            node --check "$f"
+          done
+
+      - name: Compile-check ML service Python files
+        run: python -m py_compile backend/ml_service/app/main.py backend/ml_service/app/model.py backend/ml_service/app/utils.py

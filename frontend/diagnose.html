@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="css/design.css">
   <link rel="stylesheet" href="css/cursor.css">
   <link rel="stylesheet" href="css/diagnose.css">
+<link rel="stylesheet" href="css/integration.css">
 </head>
 <body>
 
@@ -75,7 +76,7 @@
           <img class="chamber-image" id="chamber-img" src="" alt="">
           <div class="scan-status" id="scan-status-txt" aria-live="polite"></div>
         </div>
-        <input type="file" id="file-input" accept="image/jpeg,image/png,image/webp" style="display:none" aria-label="File input">
+        <input type="file" id="file-input" accept="image/jpeg,image/png" style="display:none" aria-label="File input">
 
         <!-- Change image (shown when image loaded) -->
         <div id="change-img-wrap" style="display:none;margin-bottom:var(--s4)">
@@ -84,47 +85,16 @@
 
         <!-- FORM -->
         <div class="diagnose-form" id="diagnose-form">
-          <div class="form-row">
-            <div class="field">
-              <label class="field__label" for="farmer-name">Your name</label>
-              <input type="text" id="farmer-name" class="field__input" placeholder="Musa Ibrahim" autocomplete="name">
-            </div>
-            <div class="field">
-              <label class="field__label" for="farmer-phone">Phone</label>
-              <input type="tel" id="farmer-phone" class="field__input" placeholder="+234 8XX XXX XXXX" autocomplete="tel">
-            </div>
-          </div>
-          <div class="form-row">
-            <div class="field">
-              <label class="field__label" for="farm-type">Farm type</label>
-              <select id="farm-type" class="field__input field__select">
-                <option value="">Select type</option>
-                <option value="crop">Crop farming</option>
-                <option value="livestock">Livestock</option>
-                <option value="mixed">Mixed farming</option>
-              </select>
-            </div>
-            <div class="field">
-              <label class="field__label" for="farm-state">State</label>
-              <select id="farm-state" class="field__input field__select">
-                <option value="">Select state</option>
-                <option>Abia</option><option>Adamawa</option><option>Akwa Ibom</option>
-                <option>Anambra</option><option>Bauchi</option><option>Bayelsa</option>
-                <option>Benue</option><option>Borno</option><option>Cross River</option>
-                <option>Delta</option><option>Ebonyi</option><option>Edo</option>
-                <option>Ekiti</option><option>Enugu</option><option>FCT Abuja</option>
-                <option>Gombe</option><option>Imo</option><option>Jigawa</option>
-                <option>Kaduna</option><option>Kano</option><option>Katsina</option>
-                <option>Kebbi</option><option>Kogi</option><option>Kwara</option>
-                <option>Lagos</option><option>Nasarawa</option><option>Niger</option>
-                <option>Ogun</option><option>Ondo</option><option>Osun</option>
-                <option>Oyo</option><option>Plateau</option><option>Rivers</option>
-                <option>Sokoto</option><option>Taraba</option><option>Yobe</option>
-                <option>Zamfara</option>
-              </select>
-            </div>
-          </div>
-          <button class="btn btn--primary btn--lg diagnose-cta" id="diagnose-btn" type="button">
+          <form id="farmer-form">
+<div class="field"><label for="farmer-select">Farmer profile</label><select class="field__input" id="farmer-select"><option value="">Create a farmer profile</option></select></div>
+<div id="new-farmer-fields">
+<div class="field"><label for="farmer-name">Full name</label><input class="field__input" id="farmer-name" required maxlength="255" autocomplete="name"></div>
+<div class="field"><label for="farmer-phone">Phone</label><input class="field__input" id="farmer-phone" type="tel" required maxlength="20" autocomplete="tel"></div>
+<div class="field"><label for="farmer-location">Village, LGA, State</label><input class="field__input" id="farmer-location" required maxlength="255"></div>
+<div class="field"><label for="farmer-region">State</label><select class="field__input" id="farmer-region" required><option value="">Select state</option></select></div>
+</div></form>
+<p class="integration-message">Supported crops: cashew, cassava, maize and tomato. Successful scans are saved automatically.</p>
+          <button class="btn btn--primary btn--lg diagnose-cta" id="diagnose-btn" type="button" disabled>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
             Initiate Scan
           </button>
@@ -210,8 +180,8 @@
             <div class="vendor-result-list" id="vendor-result-list"></div>
             <a href="vendors.html" class="btn btn--outline-leaf btn--sm" style="margin-top:var(--s4);display:inline-flex">Browse all vendors</a>
           </div>
-          <div class="rc__actions">
-            <button class="btn btn--primary btn--sm" id="save-btn">Save to history</button>
+          <p class="integration-message">This prediction is decision support. Consult an agricultural extension professional before treatment.</p><div class="rc__actions">
+            <button class="btn btn--primary btn--sm" id="save-btn">View saved history</button>
             <button class="btn btn--ghost btn--sm" id="new-diag-btn">New scan</button>
           </div>
         </div>
@@ -224,6 +194,8 @@
 
 <footer class="footer" style="margin-top:auto"><div class="wrap"><div class="footer__bottom" style="justify-content:center"><span>© 2026 AgriSight by Aihak Agrotech</span></div></div></footer>
 
+<script src="js/config.js"></script>
+<script src="js/api.js"></script>
 <script src="js/cursor.js"></script>
 <script src="js/field.js"></script>
 <script src="js/nav-tilt.js"></script>

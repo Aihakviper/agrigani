@@ -1,0 +1,11 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+tests/
+*.ipynb
+0*.py
+animal_disease_dataset.csv/
+plant_disease/
+requirements.txt
+.env
+.env.*

@@ -37,6 +37,7 @@
     @keyframes dash-flow { to { stroke-dashoffset: -24; } }
     .map-connection:hover { stroke: rgba(59,196,106,0.5); }
   </style>
+  <link rel="stylesheet" href="css/integration.css">
 </head>
 <body>
 <canvas id="field-canvas" aria-hidden="true" style="position:fixed;inset:0;pointer-events:none;z-index:0;opacity:0.3"></canvas>
@@ -60,7 +61,7 @@
 <div class="page-hero"><div class="wrap">
   <div class="page-hero__eyebrow"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>Vendor Network</div>
   <h1 class="t-h1" style="color:var(--text-1);margin-bottom:var(--s3)">Agro-Dealers &amp; Vets</h1>
-  <p style="color:var(--text-2);font-size:var(--small);max-width:440px;margin-inline:auto">Verified suppliers across Nigeria, mapped and connected. Hover the network to see pulsing links.</p>
+  <p style="color:var(--text-2);font-size:var(--small);max-width:440px;margin-inline:auto">Verified suppliers across Nigeria loaded live from the AgriSight directory.</p>
 </div></div>
 
 <main><div class="wrap vendors-wrap">
@@ -72,25 +73,28 @@
 
       <div class="filter-group">
         <span class="filter-group__label">Vendor type</span>
-        <ul class="filter-opt-list">
-          <li><label class="filter-opt"><input type="checkbox" checked><span class="filter-opt__name">Agro-dealer</span><span class="filter-opt__count">24</span></label></li>
-          <li><label class="filter-opt"><input type="checkbox" checked><span class="filter-opt__name">Vet clinic</span><span class="filter-opt__count">11</span></label></li>
-          <li><label class="filter-opt"><input type="checkbox"><span class="filter-opt__name">Cooperative</span><span class="filter-opt__count">6</span></label></li>
-        </ul>
+        <ul class="filter-opt-list" id="vendor-type-filters"></ul>
       </div>
 
       <div class="filter-group">
         <span class="filter-group__label">State</span>
+        <ul class="filter-opt-list" id="vendor-state-filters"></ul>
+      </div>
+
+      <div class="filter-group">
+        <span class="filter-group__label">Fulfilment</span>
         <ul class="filter-opt-list">
-          <li><label class="filter-opt"><input type="checkbox" checked><span class="filter-opt__name">Kano</span><span class="filter-opt__count">8</span></label></li>
-          <li><label class="filter-opt"><input type="checkbox"><span class="filter-opt__name">Lagos</span><span class="filter-opt__count">6</span></label></li>
-          <li><label class="filter-opt"><input type="checkbox"><span class="filter-opt__name">FCT Abuja</span><span class="filter-opt__count">5</span></label></li>
-          <li><label class="filter-opt"><input type="checkbox"><span class="filter-opt__name">Oyo</span><span class="filter-opt__count">4</span></label></li>
-          <li><label class="filter-opt"><input type="checkbox"><span class="filter-opt__name">Benue</span><span class="filter-opt__count">3</span></label></li>
-          <li><label class="filter-opt"><input type="checkbox"><span class="filter-opt__name">Rivers</span><span class="filter-opt__count">3</span></label></li>
+          <li>
+            <label class="filter-opt">
+              <input type="checkbox" id="filter-delivery">
+              <span class="filter-opt__name">Offers delivery</span>
+              <span class="filter-opt__count" id="delivery-count">0</span>
+            </label>
+          </li>
         </ul>
       </div>
-      <button class="btn btn--ghost btn--sm" id="clear-filters" style="width:100%;margin-top:var(--s2)">Clear filters</button>
+
+      <button class="btn btn--ghost btn--sm" id="clear-filters" type="button" style="width:100%;margin-top:var(--s2)">Clear filters</button>
     </aside>
 
     <!-- Right panel -->
@@ -100,7 +104,7 @@
       <div class="nigeria-map-wrap">
         <div class="nigeria-map-head">
           <svg width="10" height="10" viewBox="0 0 10 10" fill="var(--leaf)"><circle cx="5" cy="5" r="4"/></svg>
-          Live vendor network · Nigeria
+          Verified vendor network · Nigeria
         </div>
 
         <svg class="nigeria-map-svg" viewBox="0 0 500 400" xmlns="http://www.w3.org/2000/svg" aria-label="Map of Nigeria showing vendor locations" role="img">
@@ -121,63 +125,60 @@
                 stroke-width="1.5"
                 stroke-linejoin="round"/>
 
-          <!-- Internal zone lines (geopolitical zones approximation) -->
+          <!-- Internal zone lines -->
           <path d="M 110,200 L 470,195" stroke="rgba(59,196,106,0.08)" stroke-width="0.8" stroke-dasharray="3 5"/>
           <path d="M 260,28 L 255,355" stroke="rgba(59,196,106,0.08)" stroke-width="0.8" stroke-dasharray="3 5"/>
 
           <!-- Network connection lines between vendor pins -->
           <g class="network-lines">
-            <path class="map-connection" d="M 190,155 Q 220,130 270,120"/>
+            <path class="map-connection" d="M 255,155 Q 262,135 270,120"/>
             <path class="map-connection" d="M 270,120 Q 320,110 360,140" style="animation-delay:0.5s"/>
-            <path class="map-connection" d="M 190,155 Q 200,200 180,240" style="animation-delay:1s"/>
-            <path class="map-connection" d="M 180,240 Q 220,260 250,285" style="animation-delay:0.3s"/>
-            <path class="map-connection" d="M 270,120 Q 290,180 295,240" style="animation-delay:0.8s"/>
-            <path class="map-connection" d="M 295,240 Q 270,270 250,285" style="animation-delay:0.2s"/>
-            <path class="map-connection" d="M 360,140 Q 380,190 390,240" style="animation-delay:1.2s"/>
+            <path class="map-connection" d="M 255,155 Q 275,185 295,220" style="animation-delay:1s"/>
+            <path class="map-connection" d="M 180,275 Q 235,245 295,220" style="animation-delay:0.3s"/>
+            <path class="map-connection" d="M 295,220 Q 275,260 255,295" style="animation-delay:0.2s"/>
+            <path class="map-connection" d="M 330,190 Q 365,150 400,110" style="animation-delay:1.2s"/>
           </g>
 
           <!-- Vendor pins with pulsing rings -->
-          <!-- Kano -->
-          <g data-vendor="kano">
+          <g data-vendor="kano" class="map-pin-group">
             <circle class="map-pin-ring" cx="270" cy="120" r="7" style="animation-delay:0s"/>
             <circle class="map-pin-ring" cx="270" cy="120" r="7" style="animation-delay:1.2s"/>
             <circle class="map-pin-dot" cx="270" cy="120" r="5"/>
           </g>
-          <!-- Abuja -->
-          <g data-vendor="abuja">
+          <g data-vendor="kaduna" class="map-pin-group">
+            <circle class="map-pin-ring" cx="255" cy="155" r="7" style="animation-delay:0.3s"/>
+            <circle class="map-pin-dot" cx="255" cy="155" r="5"/>
+          </g>
+          <g data-vendor="abuja" class="map-pin-group">
             <circle class="map-pin-ring" cx="295" cy="220" r="7" style="animation-delay:0.4s"/>
             <circle class="map-pin-ring" cx="295" cy="220" r="7" style="animation-delay:1.6s"/>
             <circle class="map-pin-dot" cx="295" cy="220" r="5"/>
           </g>
-          <!-- Lagos -->
-          <g data-vendor="lagos">
+          <g data-vendor="lagos" class="map-pin-group">
             <circle class="map-pin-ring" cx="150" cy="310" r="7" style="animation-delay:0.8s"/>
             <circle class="map-pin-ring" cx="150" cy="310" r="7" style="animation-delay:2s"/>
             <circle class="map-pin-dot" cx="150" cy="310" r="5"/>
           </g>
-          <!-- Ibadan (Oyo) -->
-          <g data-vendor="ibadan">
+          <g data-vendor="ibadan" class="map-pin-group">
             <circle class="map-pin-ring" cx="180" cy="275" r="7" style="animation-delay:0.2s"/>
             <circle class="map-pin-dot" cx="180" cy="275" r="5"/>
           </g>
-          <!-- Onitsha -->
-          <g data-vendor="onitsha">
+          <g data-vendor="onitsha" class="map-pin-group">
             <circle class="map-pin-ring" cx="255" cy="295" r="7" style="animation-delay:1s"/>
             <circle class="map-pin-dot" cx="255" cy="295" r="5"/>
           </g>
-          <!-- Jos (Plateau) -->
-          <g data-vendor="jos">
+          <g data-vendor="jos" class="map-pin-group">
             <circle class="map-pin-ring" cx="330" cy="190" r="7" style="animation-delay:0.6s"/>
             <circle class="map-pin-dot" cx="330" cy="190" r="5"/>
           </g>
-          <!-- Maiduguri -->
-          <g data-vendor="maiduguri">
+          <g data-vendor="maiduguri" class="map-pin-group">
             <circle class="map-pin-ring" cx="400" cy="110" r="7" style="animation-delay:1.4s"/>
             <circle class="map-pin-dot" cx="400" cy="110" r="5"/>
           </g>
 
           <!-- Pin labels -->
           <text x="278" y="116" font-family="'DM Mono',monospace" font-size="8" fill="rgba(200,230,212,0.5)" letter-spacing="0.04em">Kano</text>
+          <text x="208" y="152" font-family="'DM Mono',monospace" font-size="8" fill="rgba(200,230,212,0.5)" letter-spacing="0.04em">Kaduna</text>
           <text x="303" y="216" font-family="'DM Mono',monospace" font-size="8" fill="rgba(200,230,212,0.5)" letter-spacing="0.04em">Abuja</text>
           <text x="158" y="307" font-family="'DM Mono',monospace" font-size="8" fill="rgba(200,230,212,0.5)" letter-spacing="0.04em">Lagos</text>
           <text x="188" y="272" font-family="'DM Mono',monospace" font-size="8" fill="rgba(200,230,212,0.5)" letter-spacing="0.04em">Ibadan</text>
@@ -185,131 +186,33 @@
           <text x="338" y="186" font-family="'DM Mono',monospace" font-size="8" fill="rgba(200,230,212,0.5)" letter-spacing="0.04em">Jos</text>
 
           <!-- Map label -->
-          <text x="82" y="385" font-family="'DM Mono',monospace" font-size="9" fill="rgba(59,196,106,0.25)" letter-spacing="0.10em" text-transform="uppercase">VENDOR NETWORK · FEDERAL REPUBLIC OF NIGERIA</text>
+          <text x="82" y="385" font-family="'DM Mono',monospace" font-size="9" fill="rgba(59,196,106,0.25)" letter-spacing="0.10em">VENDOR NETWORK · FEDERAL REPUBLIC OF NIGERIA</text>
         </svg>
       </div>
 
       <!-- Vendors result row -->
       <div class="vendors-result-row">
-        <div class="vendors-count">Showing <strong>35</strong> verified vendors</div>
-        <select class="field__input field__select" style="width:175px;font-size:var(--small)" aria-label="Sort vendors">
-          <option>Nearest first</option>
-          <option>Name A–Z</option>
+        <div class="vendors-count" id="vendors-count">Loading verified vendors…</div>
+        <select class="field__input field__select" id="vendor-sort" style="width:175px;font-size:var(--small)" aria-label="Sort vendors">
+          <option value="rating">Highest rated</option>
+          <option value="name">Name A–Z</option>
+          <option value="region">State</option>
         </select>
       </div>
 
+      <p id="vendors-status" class="integration-message" role="status"></p>
+      <button id="vendors-retry" class="btn btn--ghost btn--sm" type="button" hidden>Retry</button>
+
       <!-- Vendor grid -->
-      <div class="vendors-grid" id="vendors-grid">
-
-        <div class="vendor-card tilt-card">
-          <div class="vc__head">
-            <div class="vc__type">Agro-dealer</div>
-            <div class="vc__name">Green Acre Agro Inputs</div>
-            <div class="vc__avatar" aria-hidden="true">GA</div>
-          </div>
-          <div class="vc__body">
-            <div class="vc__detail"><div class="vc__detail-icon"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--leaf)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg></div>Kano State, Fagge LGA</div>
-            <div class="vc__detail"><div class="vc__detail-icon"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--leaf)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.7 12.7 19.79 19.79 0 0 1 1.63 4.03 2 2 0 0 1 3.61 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L7.91 9.91a16 16 0 0 0 6.07 6.07l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg></div>+234 802 123 4567</div>
-            <div class="vc__detail"><div class="vc__detail-icon"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--leaf)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg></div>Fungicides, herbicides, seeds</div>
-          </div>
-          <div class="vc__foot">
-            <a href="tel:+2348021234567" class="btn btn--primary btn--sm">Call now</a>
-            <button class="btn btn--ghost btn--sm" type="button">Directions</button>
-          </div>
-        </div>
-
-        <div class="vendor-card tilt-card">
-          <div class="vc__head">
-            <div class="vc__type">Veterinary clinic</div>
-            <div class="vc__name">Jide Animal Health Centre</div>
-            <div class="vc__avatar" aria-hidden="true">JV</div>
-          </div>
-          <div class="vc__body">
-            <div class="vc__detail"><div class="vc__detail-icon"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--leaf)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg></div>Oyo State, Ibadan North</div>
-            <div class="vc__detail"><div class="vc__detail-icon"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--leaf)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.7 12.7 19.79 19.79 0 0 1 1.63 4.03 2 2 0 0 1 3.61 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L7.91 9.91a16 16 0 0 0 6.07 6.07l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg></div>+234 809 876 5432</div>
-            <div class="vc__detail"><div class="vc__detail-icon"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--leaf)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg></div>Livestock meds, vaccinations</div>
-          </div>
-          <div class="vc__foot">
-            <a href="tel:+2348098765432" class="btn btn--primary btn--sm">Call now</a>
-            <button class="btn btn--ghost btn--sm" type="button">Directions</button>
-          </div>
-        </div>
-
-        <div class="vendor-card tilt-card">
-          <div class="vc__head">
-            <div class="vc__type">Agro-dealer</div>
-            <div class="vc__name">FarmPlus Abuja Limited</div>
-            <div class="vc__avatar" aria-hidden="true">FP</div>
-          </div>
-          <div class="vc__body">
-            <div class="vc__detail"><div class="vc__detail-icon"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--leaf)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg></div>FCT Abuja, Wuse II</div>
-            <div class="vc__detail"><div class="vc__detail-icon"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--leaf)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.7 12.7 19.79 19.79 0 0 1 1.63 4.03 2 2 0 0 1 3.61 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L7.91 9.91a16 16 0 0 0 6.07 6.07l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg></div>+234 803 456 7890</div>
-            <div class="vc__detail"><div class="vc__detail-icon"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--leaf)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg></div>Full-range crop inputs</div>
-          </div>
-          <div class="vc__foot">
-            <a href="tel:+2348034567890" class="btn btn--primary btn--sm">Call now</a>
-            <button class="btn btn--ghost btn--sm" type="button">Directions</button>
-          </div>
-        </div>
-
-        <div class="vendor-card tilt-card">
-          <div class="vc__head">
-            <div class="vc__type">Agro-dealer</div>
-            <div class="vc__name">Nwosu Agro Inputs</div>
-            <div class="vc__avatar" aria-hidden="true">NA</div>
-          </div>
-          <div class="vc__body">
-            <div class="vc__detail"><div class="vc__detail-icon"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--leaf)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg></div>Anambra State, Onitsha</div>
-            <div class="vc__detail"><div class="vc__detail-icon"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--leaf)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.7 12.7 19.79 19.79 0 0 1 1.63 4.03 2 2 0 0 1 3.61 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L7.91 9.91a16 16 0 0 0 6.07 6.07l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg></div>+234 806 111 2222</div>
-            <div class="vc__detail"><div class="vc__detail-icon"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--leaf)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg></div>Pesticides, fertilisers, tools</div>
-          </div>
-          <div class="vc__foot">
-            <a href="tel:+2348061112222" class="btn btn--primary btn--sm">Call now</a>
-            <button class="btn btn--ghost btn--sm" type="button">Directions</button>
-          </div>
-        </div>
-
-        <div class="vendor-card tilt-card">
-          <div class="vc__head">
-            <div class="vc__type">Veterinary clinic</div>
-            <div class="vc__name">Plateau Livestock Services</div>
-            <div class="vc__avatar" aria-hidden="true">PL</div>
-          </div>
-          <div class="vc__body">
-            <div class="vc__detail"><div class="vc__detail-icon"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--leaf)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg></div>Plateau State, Jos</div>
-            <div class="vc__detail"><div class="vc__detail-icon"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--leaf)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.7 12.7 19.79 19.79 0 0 1 1.63 4.03 2 2 0 0 1 3.61 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L7.91 9.91a16 16 0 0 0 6.07 6.07l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg></div>+234 811 234 5678</div>
-            <div class="vc__detail"><div class="vc__detail-icon"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--leaf)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg></div>Animal health, vaccines, surgery</div>
-          </div>
-          <div class="vc__foot">
-            <a href="tel:+2348112345678" class="btn btn--primary btn--sm">Call now</a>
-            <button class="btn btn--ghost btn--sm" type="button">Directions</button>
-          </div>
-        </div>
-
-        <div class="vendor-card tilt-card">
-          <div class="vc__head">
-            <div class="vc__type">Cooperative</div>
-            <div class="vc__name">Benue Farmers Cooperative</div>
-            <div class="vc__avatar" aria-hidden="true">BF</div>
-          </div>
-          <div class="vc__body">
-            <div class="vc__detail"><div class="vc__detail-icon"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--leaf)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg></div>Benue State, Makurdi</div>
-            <div class="vc__detail"><div class="vc__detail-icon"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--leaf)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.7 12.7 19.79 19.79 0 0 1 1.63 4.03 2 2 0 0 1 3.61 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L7.91 9.91a16 16 0 0 0 6.07 6.07l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg></div>+234 818 999 0011</div>
-            <div class="vc__detail"><div class="vc__detail-icon"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--leaf)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg></div>Bulk inputs, member pricing</div>
-          </div>
-          <div class="vc__foot">
-            <a href="tel:+2348189990011" class="btn btn--primary btn--sm">Call now</a>
-            <button class="btn btn--ghost btn--sm" type="button">Directions</button>
-          </div>
-        </div>
-
-      </div><!-- /vendors-grid -->
+      <div class="vendors-grid" id="vendors-grid"></div>
     </div><!-- /right panel -->
   </div><!-- /vendors-layout -->
 </div></main>
 
 <footer class="footer"><div class="wrap"><div class="footer__bottom" style="justify-content:center"><span>© 2026 AgriSight by Aihak Agrotech</span></div></div></footer>
 
+<script src="js/config.js"></script>
+<script src="js/api.js"></script>
 <script src="js/cursor.js"></script>
 <script src="js/field.js"></script>
 <script src="js/nav-tilt.js"></script>

@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sign in | AgriSight</title><link rel="stylesheet" href="css/design.css"><link rel="stylesheet" href="css/diagnose.css"><link rel="stylesheet" href="css/integration.css"></head>
+<body><main class="account-panel"><a href="index.html">AgriSight</a><h1 id="account-title">Sign in</h1>
+<p>Sign in to diagnose your crops and keep your records.</p>
+<form id="account-form"><div class="field"><label for="username">Username</label><input class="field__input" id="username" name="username" required maxlength="150" autocomplete="username"></div>
+<div class="field"><label for="password">Password</label><input class="field__input" id="password" name="password" type="password" required minlength="6" autocomplete="current-password"></div>
+<p id="account-error" class="integration-message integration-error" role="alert"></p><button class="btn btn--primary" type="submit">Sign in</button></form>
+<button class="btn btn--ghost" id="account-toggle" type="button">Create an account</button></main>
+<script src="js/config.js"></script><script src="js/api.js"></script><script src="js/session.js"></script></body></html>

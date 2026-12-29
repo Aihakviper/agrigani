@@ -1,0 +1,15 @@
+[hidden] { display: none !important; }
+.account-panel { max-width: 480px; margin: 110px auto 60px; padding: 28px; border: 1px solid var(--b-mid); border-radius: 20px; background: var(--surface); }
+.account-panel .field { margin: 20px 0; }
+.integration-message { margin: 16px 0; overflow-wrap: anywhere; }
+.integration-error { color: var(--critical); }
+.archive-card img { width: 70px; height: 70px; object-fit: cover; border-radius: 12px; }
+button:disabled { opacity: .55; cursor: wait; }
+
+body:has(.account-panel), .account-panel * { cursor: auto; }
+.account-panel button, .account-panel a { cursor: pointer; }
+.account-panel { width: calc(100% - 32px); }
+.hex-top-bar--cashew { background: linear-gradient(to right, #E8A030, #F5C048); }
+.vc__inventory { font-size: var(--xs); color: var(--text-3); margin-top: var(--s1); }
+.vc__rating { font-family: var(--f-data); font-size: 11px; color: var(--sun); margin-top: var(--s2); }
+.map-pin-group { cursor: pointer; }

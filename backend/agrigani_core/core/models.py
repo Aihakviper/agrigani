@@ -160,6 +160,70 @@ class Vendor(models.Model):
         return f"{self.name} ({self.vendor_type})"
 
 
+class Product(models.Model):
+    """A treatment product that can be stocked by one or more vendors."""
+
+    CATEGORY_CHOICES = [
+        ('FUNGICIDE', 'Fungicide'),
+        ('INSECTICIDE', 'Insecticide'),
+        ('MITICIDE', 'Miticide'),
+        ('BIOCONTROL', 'Biological Control'),
+        ('OTHER', 'Other'),
+    ]
+
+    name = models.CharField(max_length=255, unique=True)
+    category = models.CharField(max_length=20, choices=CATEGORY_CHOICES, default='OTHER')
+    active_ingredient = models.CharField(max_length=255, blank=True)
+    description = models.TextField(blank=True)
+    treatments = models.ManyToManyField(
+        Treatment,
+        related_name='products',
+        blank=True,
+        help_text="Treatment recommendations this product can fulfil",
+    )
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'products'
+        ordering = ['name']
+        indexes = [models.Index(fields=['category', 'is_active'])]
+
+    def __str__(self):
+        return self.name
+
+
+class VendorProduct(models.Model):
+    """Vendor-specific price and availability for a treatment product."""
+
+    vendor = models.ForeignKey(Vendor, on_delete=models.CASCADE, related_name='inventory')
+    product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name='vendor_listings')
+    price = models.DecimalField(max_digits=12, decimal_places=2, validators=[MinValueValidator(0)])
+    currency = models.CharField(max_length=3, default='NGN')
+    package_size = models.CharField(max_length=100, blank=True)
+    in_stock = models.BooleanField(default=True)
+    stock_quantity = models.PositiveIntegerField(blank=True, null=True)
+    offers_delivery = models.BooleanField(default=False)
+    last_price_update = models.DateTimeField(default=timezone.now)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'vendor_products'
+        ordering = ['price', '-in_stock']
+        constraints = [
+            models.UniqueConstraint(fields=['vendor', 'product'], name='unique_vendor_product'),
+        ]
+        indexes = [
+            models.Index(fields=['vendor', 'in_stock']),
+            models.Index(fields=['product', 'in_stock']),
+        ]
+
+    def __str__(self):
+        return f"{self.product.name} at {self.vendor.name}"
+
+
 class Diagnosis(models.Model):
     """
     Stores each diagnosis event.
@@ -202,6 +266,11 @@ class DiagnosisVendor(models.Model):
     """
     diagnosis = models.ForeignKey(Diagnosis, on_delete=models.CASCADE, related_name='recommended_vendors')
     vendor = models.ForeignKey(Vendor, on_delete=models.CASCADE)
+    matched_products = models.ManyToManyField(
+        VendorProduct,
+        related_name='diagnosis_matches',
+        blank=True,
+    )
     distance_km = models.DecimalField(
         max_digits=6, 
         decimal_places=2, 

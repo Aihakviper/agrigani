@@ -5,7 +5,9 @@
 (function () {
   'use strict';
 
-  var API = '/api/v1';
+  if (!AgriAPI.requireAuth()) return;
+  let busy = false;
+  let farmersReady = false;
 
   /* ── Elements ── */
   var chamber    = document.getElementById('scanner-chamber');
@@ -31,11 +33,11 @@
      STATE
   ══════════════════════════════════════ */
   function setState(s) {
-    [rEmpty,rLoading,rError,rCard].forEach(function(e){ if(e){ e.classList.remove('is-on'); e.style.display=''; }});
+    [rEmpty,rLoading,rError,rCard].forEach(function(e){ if(e){ e.classList.remove('is-on'); e.style.display='none'; }});
     if (s === 'empty')  { rEmpty.style.display = 'flex'; }
-    if (s === 'loading'){ rLoading.classList.add('is-on'); }
-    if (s === 'error')  { rError.classList.add('is-on'); }
-    if (s === 'result') { rCard.classList.add('is-on'); }
+    if (s === 'loading'){ rLoading.style.display = 'flex'; }
+    if (s === 'error')  { rError.style.display = 'block'; }
+    if (s === 'result') { rCard.style.display = 'block'; }
   }
 
   setState('empty');
@@ -44,8 +46,8 @@
      FILE HANDLING
   ══════════════════════════════════════ */
   function loadFile(file) {
-    if (!file) return;
-    if (!['image/jpeg','image/png','image/webp'].includes(file.type)) { alert('Please upload a JPG or PNG image.'); return; }
+    if (!file || busy) return;
+    if (!['image/jpeg','image/png'].includes(file.type)) { alert('Please upload a JPG or PNG image.'); return; }
     if (file.size > 5 * 1024 * 1024) { alert('Image must be under 5 MB.'); return; }
     selectedFile = file;
 
@@ -87,6 +89,7 @@
   if (changeBtn) {
     changeBtn.addEventListener('click', function (e) {
       e.stopPropagation();
+      if (busy) return;
       chamber.classList.remove('has-image','is-scanning');
       imgEl.src = '';
       selectedFile = null;
@@ -98,54 +101,75 @@
   /* ══════════════════════════════════════
      SCAN ANIMATION
   ══════════════════════════════════════ */
-  function playScan(callback) {
-    chamber.classList.add('is-active','is-scanning');
-    if (statusEl) statusEl.textContent = 'SCANNING…';
-    if (window.setCursorState) window.setCursorState('scan');
-
-    /* After scan completes */
-    setTimeout(function () {
-      chamber.classList.remove('is-scanning');
-      if (statusEl) statusEl.textContent = 'ANALYSIS COMPLETE';
-      if (window.fieldBg) window.fieldBg.flash();
-      if (window.setCursorState) window.setCursorState('');
-      setTimeout(callback, 280);
-    }, 2200);
-  }
-
   /* ══════════════════════════════════════
      SUBMIT
   ══════════════════════════════════════ */
   if (diagnoseBtn) {
     diagnoseBtn.addEventListener('click', function () {
       if (!selectedFile) { alert('Upload a crop photo first.'); return; }
-      playScan(submitDiagnosis);
+      submitDiagnosis();
     });
   }
 
-  async function submitDiagnosis() {
-    setState('loading');
-
-    var fd = new FormData();
-    fd.append('image', selectedFile);
-
-    var fields = ['farmer-name','farmer-phone','farm-type','farm-state'];
-    var keys   = ['full_name','phone_number','farm_type','location'];
-    fields.forEach(function (id, i) {
-      var el = document.getElementById(id);
-      if (el && el.value) fd.append(keys[i], el.value.trim());
-    });
-
+  const farmerSelect = document.getElementById('farmer-select');
+  const farmerFields = document.getElementById('new-farmer-fields');
+  const regions = {AB:'Abia',AD:'Adamawa',AK:'Akwa Ibom',AN:'Anambra',BA:'Bauchi',BY:'Bayelsa',BE:'Benue',BO:'Borno',CR:'Cross River',DE:'Delta',EB:'Ebonyi',ED:'Edo',EK:'Ekiti',EN:'Enugu',FC:'FCT Abuja',GO:'Gombe',IM:'Imo',JI:'Jigawa',KD:'Kaduna',KN:'Kano',KT:'Katsina',KE:'Kebbi',KO:'Kogi',KW:'Kwara',LA:'Lagos',NA:'Nasarawa',NI:'Niger',OG:'Ogun',ON:'Ondo',OS:'Osun',OY:'Oyo',PL:'Plateau',RI:'Rivers',SO:'Sokoto',TA:'Taraba',YO:'Yobe',ZA:'Zamfara'};
+  Object.entries(regions).forEach(([code, name]) => document.getElementById('farmer-region').add(new Option(name, 'NG-' + code)));
+  farmerSelect.addEventListener('change', () => {
+    farmerFields.hidden = Boolean(farmerSelect.value);
+    farmerFields.querySelectorAll('input,select').forEach(el => el.disabled = Boolean(farmerSelect.value));
+  });
+  async function loadFarmers() {
+    diagnoseBtn.disabled = true;
     try {
-      var res = await fetch(API + '/diagnoses/', { method: 'POST', body: fd });
-      if (!res.ok) throw new Error('Server ' + res.status);
-      var data = await res.json();
-      renderResult(data);
-      setState('result');
+      const farmers = await AgriAPI.list('farmers/');
+      farmers.forEach(f => farmerSelect.add(new Option(f.full_name + ' (' + f.phone_number + ')', f.id)));
+      if (farmers.length) farmerSelect.value = farmers[0].id;
+      farmerSelect.dispatchEvent(new Event('change'));
+      farmersReady = true;
+      if (!new URLSearchParams(location.search).get('id')) setState('empty');
+    } catch (err) { errorMsg.textContent = err.message; setState('error'); }
+    finally { diagnoseBtn.disabled = !farmersReady; }
+  }
+  document.getElementById('farmer-form').addEventListener('submit', event => { event.preventDefault(); submitDiagnosis(); });
+  loadFarmers();
+  async function submitDiagnosis() {
+    if (busy || !farmersReady) return;
+    if (!selectedFile) { errorMsg.textContent = 'Upload a crop photo first.'; setState('error'); return; }
+    if (!document.getElementById('farmer-form').reportValidity()) return;
+    busy = true;
+    diagnoseBtn.disabled = true;
+    farmerSelect.disabled = true;
+    fileInput.disabled = true;
+    setState('loading');
+    chamber.classList.add('is-scanning');
+    statusEl.textContent = 'SCANNING…';
+    try {
+      let farmerId = farmerSelect.value;
+      if (!farmerId) {
+        const farmer = await AgriAPI.json('farmers/', {
+          full_name: document.getElementById('farmer-name').value.trim(),
+          phone_number: document.getElementById('farmer-phone').value.trim(),
+          location: document.getElementById('farmer-location').value.trim(),
+          region_code: document.getElementById('farmer-region').value
+        });
+        farmerId = farmer.id;
+        farmerSelect.add(new Option(farmer.full_name, farmer.id));
+        farmerSelect.value = farmer.id;
+        farmerSelect.dispatchEvent(new Event('change'));
+      }
+      const fd = new FormData();
+      fd.append('image', selectedFile);
+      fd.append('farmer_id', farmerId);
+      const data = await AgriAPI.request('diagnoses/', {method: 'POST', body: fd});
+      renderResult(data); setState('result');
+      statusEl.textContent = 'SAVED TO HISTORY';
     } catch (err) {
-      console.warn('API offline — demo mode:', err.message);
-      renderResult(demoResult());
-      setState('result');
+      errorMsg.textContent = err.message;
+      setState('error'); statusEl.textContent = 'SCAN FAILED';
+    } finally {
+      busy = false; diagnoseBtn.disabled = false; farmerSelect.disabled = false; fileInput.disabled = false;
+      chamber.classList.remove('is-scanning');
     }
   }
 
@@ -153,16 +177,17 @@
      RESULT RENDERING
   ══════════════════════════════════════ */
   function renderResult(data) {
+    if ((data.ml_model_version || '').includes('mock')) { throw new Error('The server returned a demo prediction. Enable the real ML service before scanning.'); }
     /* Disease name */
     var nameEl = document.getElementById('rc-name');
     if (nameEl) nameEl.textContent = data.disease_name || '—';
 
     /* Image */
     var rcImg = document.getElementById('rc-img');
-    if (rcImg && imgEl.src) { rcImg.src = imgEl.src; }
+    if (rcImg) { rcImg.src = data.image_url ? AgriAPI.media(data.image_url) : imgEl.src; }
 
     /* Confidence ring */
-    var conf = parseFloat(data.disease_confidence || data.confidence || 0);
+    var conf = Math.max(0, Math.min(1, Number(data.confidence_score || 0) / 100));
     var pct  = Math.round(conf * 100);
     var valEl = document.getElementById('conf-val');
     if (valEl) valEl.textContent = pct + '%';
@@ -181,34 +206,35 @@
 
     /* Description */
     var descEl = document.getElementById('rc-desc');
-    if (descEl) descEl.textContent = data.description || 'No description available for this condition.';
+    if (descEl) descEl.textContent = (data.disease_details || {}).description || 'No description available for this condition.';
 
     /* Treatment */
     var tList = document.getElementById('treatment-list');
     if (tList) {
       tList.innerHTML = '';
-      parseTreatment(data.treatment_recommendation).forEach(function (it) {
+      ((data.disease_details || {}).treatments || []).flatMap(parseTreatment).forEach(function (it) {
         tList.insertAdjacentHTML('beforeend',
           '<div class="treatment-item">' +
           '<span class="treatment-item__ico" aria-hidden="true">' + it.icon + '</span>' +
           '<span class="treatment-item__text">' + esc(it.text) + '</span></div>');
       });
+      if (!tList.children.length) tList.textContent = 'No treatment guidance is available for this result. Consult an agricultural extension professional.';
     }
 
     /* Vendors */
     var vList = document.getElementById('vendor-result-list');
     if (vList) {
       vList.innerHTML = '';
-      (data.vendor_info || []).slice(0, 3).forEach(function (v) {
+      (data.recommended_vendors || []).map(item => item.vendor).slice(0, 3).forEach(function (v) {
         var init = (v.name || 'AG').split(' ').map(function (w) { return w[0]; }).join('').slice(0,2).toUpperCase();
         vList.insertAdjacentHTML('beforeend',
           '<div class="vri">' +
-          '<div class="vri__av">' + init + '</div>' +
+          '<div class="vri__av">' + esc(init) + '</div>' +
           '<div><div class="vri__name">' + esc(v.name||'Unknown') + '</div>' +
           '<div class="vri__loc">' + esc(v.location||'—') + '</div></div>' +
-          '<a href="tel:' + esc(v.contact||'') + '" class="vri__call">' + esc(v.contact||'Contact') + '</a></div>');
+          '<a href="tel:' + esc(v.phone_number||'') + '" class="vri__call">' + esc(v.phone_number||'Contact') + '</a></div>');
       });
-      if (!data.vendor_info || !data.vendor_info.length) {
+      if (!data.recommended_vendors || !data.recommended_vendors.length) {
         vList.innerHTML = '<p style="font-size:var(--small);color:var(--text-3)">No vendors found for your region.</p>';
       }
     }
@@ -227,6 +253,7 @@
     if (rec.medicine_name) items.push({ icon:ICON_PILL, text:'Apply ' + rec.medicine_name + (rec.dosage ? ' — ' + rec.dosage : '') });
     if (rec.instructions)  items.push({ icon:ICON_LIST, text:rec.instructions });
     if (rec.application_method) items.push({ icon:ICON_DROP, text:'Method: ' + rec.application_method });
+    ['frequency', 'duration', 'precautions'].forEach(key => { if (rec[key]) items.push({icon:ICON_LIST, text:key + ': ' + rec[key]}); });
     if (rec.prevention)    items.push({ icon:ICON_SHIELD, text:'Prevention: ' + rec.prevention });
     if (!items.length) Object.entries(rec).forEach(function (p) {
       if (p[1] && typeof p[1]==='string') items.push({ icon:ICON_DOT, text:p[0]+': '+p[1] });
@@ -241,33 +268,10 @@
   /* ══════════════════════════════════════
      DEMO DATA
   ══════════════════════════════════════ */
-  function demoResult() {
-    return {
-      disease_name:       'Maize Northern Leaf Blight',
-      disease_confidence: 0.91,
-      ml_model_version:   'v1.0',
-      description:        'Tan cigar-shaped lesions caused by Setosphaeria turcica. Begins on lower leaves, spreads upward, reducing photosynthesis and grain fill. Most prevalent in humid Nigerian growing conditions.',
-      treatment_recommendation: {
-        medicine_name:      'Mancozeb (Dithane M-45)',
-        dosage:             '2.5 g per litre of water',
-        instructions:       'Apply as foliar spray every 7–10 days from first sign of lesions. Cover both leaf surfaces.',
-        application_method: 'Knapsack sprayer, early morning. Wear protective clothing.',
-        prevention:         'Use certified resistant varieties. Practice seasonal crop rotation. Remove infected debris after harvest.'
-      },
-      vendor_info: [
-        { name:'Green Acre Agro Inputs', location:'Kano State, Fagge LGA',  contact:'+234 802 123 4567' },
-        { name:'FarmPlus Abuja Ltd',     location:'FCT Abuja, Wuse II',      contact:'+234 803 456 7890' },
-        { name:'Nwosu Agro Inputs',      location:'Anambra State, Onitsha',  contact:'+234 806 111 2222' }
-      ]
-    };
-  }
-
-  /* ══════════════════════════════════════
-     SECONDARY ACTIONS
-  ══════════════════════════════════════ */
-  if (retryBtn) retryBtn.addEventListener('click', function () { setState('empty'); });
+  if (retryBtn) retryBtn.addEventListener('click', function () { if (!farmersReady) loadFarmers(); else submitDiagnosis(); });
 
   if (newBtn) newBtn.addEventListener('click', function () {
+    if (busy) return;
     selectedFile = null;
     chamber.classList.remove('has-image','is-active','is-scanning');
     imgEl.src = '';
@@ -277,11 +281,11 @@
     setState('empty');
   });
 
-  var ICON_CHECK = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style="vertical-align:-2px;margin-right:5px"><path d="M20 6 9 17l-5-5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-
-  if (saveBtn) saveBtn.addEventListener('click', function () {
-    saveBtn.innerHTML = ICON_CHECK + 'Saved';
-    saveBtn.disabled = true;
-    setTimeout(function () { saveBtn.textContent = 'Save to history'; saveBtn.disabled = false; }, 2500);
-  });
+  if (saveBtn) saveBtn.addEventListener('click', () => { location.href = 'history.html'; });
+  const resultId = new URLSearchParams(location.search).get('id');
+  if (resultId && /^\d+$/.test(resultId)) {
+    setState('loading');
+    AgriAPI.request('diagnoses/' + resultId + '/').then(data => { renderResult(data); setState('result'); })
+      .catch(err => { errorMsg.textContent = err.message; setState('error'); });
+  }
 })();
