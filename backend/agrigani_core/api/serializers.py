@@ -238,8 +238,8 @@ class DiagnosisSerializer(serializers.ModelSerializer):
     class Meta:
         model = Diagnosis
         fields = [
-            'id', 'farmer', 'farmer_name', 'disease', 'disease_name',
-            'disease_details', 'image_url', 'confidence_score',
+            'id', 'diagnosis_type', 'farmer', 'farmer_name', 'disease', 'disease_name',
+            'disease_details', 'image_url', 'symptoms_data', 'confidence_score',
             'location', 'region_code', 'latitude', 'longitude',
             'ml_model_version', 'raw_ml_response', 'notes',
             'feedback_status', 'feedback_notes', 'feedback_at',
@@ -256,7 +256,7 @@ class DiagnosisListSerializer(serializers.ModelSerializer):
     class Meta:
         model = Diagnosis
         fields = [
-            'id', 'farmer', 'farmer_name', 'disease', 'disease_name',
+            'id', 'diagnosis_type', 'farmer', 'farmer_name', 'disease', 'disease_name',
             'image_url', 'confidence_score', 'location', 'region_code',
             'ml_model_version', 'created_at'
         ]
@@ -380,3 +380,36 @@ class DiagnosisFeedbackSerializer(serializers.Serializer):
         max_length=1000,
         default='',
     )
+
+
+
+class PoultryTriageSerializer(serializers.Serializer):
+    """Validates structured poultry symptom triage submissions."""
+
+    farmer_id = serializers.IntegerField(required=True)
+    bird_type = serializers.ChoiceField(choices=['BROILER', 'LAYER', 'LOCAL'], default='BROILER')
+    age_group = serializers.ChoiceField(choices=['CHICK', 'GROWER', 'ADULT'], default='GROWER')
+    vaccinated = serializers.ChoiceField(choices=['YES', 'NO', 'UNKNOWN'], default='UNKNOWN')
+    symptoms = serializers.ListField(
+        child=serializers.CharField(max_length=50),
+        min_length=1,
+        max_length=15,
+    )
+    location = serializers.CharField(required=False, allow_blank=True, default='')
+    region_code = serializers.CharField(required=False, allow_blank=True, default='')
+    latitude = serializers.DecimalField(max_digits=9, decimal_places=6, required=False, allow_null=True)
+    longitude = serializers.DecimalField(max_digits=9, decimal_places=6, required=False, allow_null=True)
+    notes = serializers.CharField(required=False, allow_blank=True, default='')
+
+    def validate_symptoms(self, value):
+        from .poultry_catalog import SYMPTOM_CODES
+
+        valid = [code for code in value if code in SYMPTOM_CODES]
+        if not valid:
+            raise serializers.ValidationError("Select at least one valid poultry symptom.")
+        return list(dict.fromkeys(valid))
+
+    def validate_farmer_id(self, value):
+        if not Farmer.objects.filter(id=value).exists():
+            raise serializers.ValidationError(f"Farmer with ID {value} does not exist")
+        return value

@@ -624,6 +624,121 @@
   color: var(--leaf);
 }
 
+/* ── CROP / POULTRY MODE SWITCHER & SYMPTOM CHECKLIST ── */
+.mode-switch {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  margin-top: var(--s4);
+  border-radius: var(--rfull);
+  background: var(--deep);
+  border: 1px solid var(--b-mid);
+}
+.mode-switch__btn {
+  border: 0;
+  background: transparent;
+  color: var(--text-2);
+  font-size: 13px;
+  font-weight: 700;
+  padding: 8px 18px;
+  border-radius: var(--rfull);
+  transition: background 0.2s, color 0.2s;
+}
+.mode-switch__btn:hover { color: var(--text-1); }
+.mode-switch__btn.is-on {
+  background: var(--leaf);
+  color: var(--void);
+}
+
+.poultry-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+  margin-bottom: var(--s5);
+}
+.poultry-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+.poultry-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+.poultry-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.poultry-pill {
+  flex: 1 1 auto;
+  min-height: 40px;
+  padding: 6px 12px;
+  border-radius: var(--r12);
+  border: 1px solid var(--b-sub);
+  background: var(--substrate);
+  color: var(--text-2);
+  font-size: 12px;
+  font-weight: 600;
+  transition: border-color 0.15s, background 0.15s, color 0.15s;
+}
+.poultry-pill.is-on {
+  border-color: var(--leaf);
+  background: rgba(59,196,106,0.16);
+  color: var(--text-1);
+}
+
+.symptom-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.symptom-chip {
+  min-height: 40px;
+  padding: 6px 12px;
+  border-radius: var(--rfull);
+  border: 1px solid var(--b-sub);
+  background: var(--substrate);
+  color: var(--text-2);
+  font-size: 12px;
+  font-weight: 500;
+  transition: border-color 0.15s, background 0.15s, color 0.15s;
+}
+.symptom-chip.is-on {
+  border-color: var(--harvest);
+  background: rgba(232,160,48,0.16);
+  color: #ffd588;
+  font-weight: 600;
+}
+
+.rc__poultry-card {
+  padding: var(--s5);
+  border-radius: var(--r12);
+  background: var(--surface);
+  border: 1px solid var(--b-sub);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+.rc__poultry-badge {
+  font-family: var(--f-data);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--sun);
+}
+.rc__poultry-meta {
+  font-size: var(--small);
+  color: var(--text-1);
+  font-weight: 600;
+}
+.rc__poultry-diff {
+  font-size: 12px;
+  color: var(--text-2);
+  line-height: 1.5;
+}
+
 /* ── RESPONSIVE ── */
 @media (max-width: 960px) {
   .diagnose-layout { grid-template-columns: 1fr; }

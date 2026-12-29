@@ -5,11 +5,18 @@ Usage: python manage.py seed_data
 
 from django.core.management.base import BaseCommand
 from agrigani_core.api.crop_catalog import CROP_CLASS_CATALOG
+from agrigani_core.api.poultry_catalog import POULTRY_DISEASE_CATALOG
 from agrigani_core.core.models import Disease, Product, Treatment, Vendor, VendorProduct
 
 
 def product_category(name, active_ingredient):
     text = f"{name} {active_ingredient}".lower()
+    if 'vaccine' in text:
+        return 'VACCINE'
+    if 'electrolyte' in text or 'vitamin' in text:
+        return 'SUPPLEMENT'
+    if any(term in text for term in ('vet', 'anticoccidial', 'antibacterial', 'respiratory', 'disinfectant', 'amprolium')):
+        return 'VET_MEDICINE'
     if 'miticide' in text:
         return 'MITICIDE'
     if 'biopesticide' in text or 'biological' in text or 'bacillus' in text:
@@ -29,7 +36,7 @@ class Command(BaseCommand):
     def handle(self, *args, **kwargs):
         self.stdout.write('Seeding database with sample data...')
         
-        # Create model-aligned diseases and treatments.
+        # Create model-aligned crop diseases and poultry triage conditions.
         diseases_data = [
             {
                 'name': name,
@@ -43,6 +50,19 @@ class Command(BaseCommand):
                 'treatments': entry.get('treatments', []),
             }
             for name, entry in CROP_CLASS_CATALOG.items()
+        ] + [
+            {
+                'name': name,
+                'scientific_name': entry.get('scientific_name', ''),
+                'category': 'LIVESTOCK',
+                'description': entry['description'],
+                'symptoms': entry['symptoms'],
+                'causes': entry.get('causes', ''),
+                'prevention_tips': entry.get('prevention_tips', ''),
+                'severity_level': entry.get('severity_level', 3),
+                'treatments': entry.get('treatments', []),
+            }
+            for name, entry in POULTRY_DISEASE_CATALOG.items()
         ]
         
         diseases_created = 0
@@ -179,7 +199,12 @@ class Command(BaseCommand):
             products_created += int(created)
 
             for vendor in seeded_vendors:
-                if not vendor.is_verified or vendor.vendor_type == 'VET_CLINIC':
+                if not vendor.is_verified:
+                    continue
+                is_livestock = treatment.disease.category == 'LIVESTOCK'
+                if is_livestock and vendor.vendor_type not in ('VET_CLINIC', 'PHARMACY'):
+                    continue
+                if not is_livestock and vendor.vendor_type == 'VET_CLINIC':
                     continue
                 _, listing_created = VendorProduct.objects.update_or_create(
                     vendor=vendor,

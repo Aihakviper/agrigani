@@ -168,6 +168,9 @@ class Product(models.Model):
         ('INSECTICIDE', 'Insecticide'),
         ('MITICIDE', 'Miticide'),
         ('BIOCONTROL', 'Biological Control'),
+        ('VET_MEDICINE', 'Veterinary Medicine'),
+        ('VACCINE', 'Vaccine'),
+        ('SUPPLEMENT', 'Electrolyte / Supplement'),
         ('OTHER', 'Other'),
     ]
 
@@ -226,11 +229,26 @@ class VendorProduct(models.Model):
 
 class Diagnosis(models.Model):
     """
-    Stores each diagnosis event.
+    Stores each diagnosis event (crop photo scan or livestock symptom triage).
     """
+    DIAGNOSIS_TYPE_CHOICES = [
+        ('CROP', 'Crop Photo'),
+        ('POULTRY', 'Poultry Triage'),
+    ]
+
     farmer = models.ForeignKey(Farmer, on_delete=models.CASCADE, related_name='diagnoses')
     disease = models.ForeignKey(Disease, on_delete=models.SET_NULL, null=True, related_name='diagnoses')
-    image_url = models.URLField(max_length=500)
+    diagnosis_type = models.CharField(
+        max_length=20,
+        choices=DIAGNOSIS_TYPE_CHOICES,
+        default='CROP',
+    )
+    image_url = models.URLField(max_length=500, blank=True, default='')
+    symptoms_data = models.JSONField(
+        blank=True,
+        null=True,
+        help_text="Structured symptom checklist for livestock triage",
+    )
     confidence_score = models.DecimalField(
         max_digits=5,
         decimal_places=2,

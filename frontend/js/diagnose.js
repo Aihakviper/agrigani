@@ -62,8 +62,81 @@
 
   var selectedFile = null;
   var capturedCoords = null;
+  var activeMode = 'CROP';
+
+  var modeCropBtn = document.getElementById('mode-crop-btn');
+  var modePoultryBtn = document.getElementById('mode-poultry-btn');
+  var cropSection = document.getElementById('crop-input-section');
+  var poultrySection = document.getElementById('poultry-input-section');
+  var panelStep1Title = document.getElementById('panel-step1-title');
+  var step1Label = document.getElementById('step-1-label');
+  var poultryBirdGroup = document.getElementById('poultry-bird-type');
+  var poultryAgeGroup = document.getElementById('poultry-age-group');
+  var poultryVaccGroup = document.getElementById('poultry-vaccinated');
+  var poultrySymptomsWrap = document.getElementById('poultry-symptoms');
+  var rcPoultryCard = document.getElementById('rc-poultry-card');
+  var rcPoultryMeta = document.getElementById('rc-poultry-meta');
+  var rcPoultryDiff = document.getElementById('rc-poultry-diff');
 
   if (!chamber) return;
+
+  function setMode(mode) {
+    activeMode = mode === 'POULTRY' ? 'POULTRY' : 'CROP';
+    var isPoultry = activeMode === 'POULTRY';
+    if (modeCropBtn) {
+      modeCropBtn.classList.toggle('is-on', !isPoultry);
+      modeCropBtn.setAttribute('aria-selected', !isPoultry ? 'true' : 'false');
+    }
+    if (modePoultryBtn) {
+      modePoultryBtn.classList.toggle('is-on', isPoultry);
+      modePoultryBtn.setAttribute('aria-selected', isPoultry ? 'true' : 'false');
+    }
+    if (cropSection) cropSection.hidden = isPoultry;
+    if (poultrySection) poultrySection.hidden = !isPoultry;
+    if (panelStep1Title) panelStep1Title.textContent = t(isPoultry ? 'panel_step1_poultry' : 'panel_step1');
+    if (step1Label) step1Label.textContent = t(isPoultry ? 'step_1_poultry' : 'step_1');
+    var ctaSpan = diagnoseBtn && diagnoseBtn.querySelector('span');
+    if (ctaSpan) ctaSpan.textContent = t(isPoultry ? 'btn_check_poultry' : 'btn_check_crop');
+    updateSteps(isPoultry && getSelectedSymptoms().length ? 2 : (!isPoultry && selectedFile ? 2 : 1));
+  }
+
+  function bindRadioGroup(groupEl) {
+    if (!groupEl) return;
+    groupEl.querySelectorAll('.poultry-pill').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        groupEl.querySelectorAll('.poultry-pill').forEach(function (b) { b.classList.remove('is-on'); });
+        btn.classList.add('is-on');
+      });
+    });
+  }
+
+  function getGroupValue(groupEl, fallback) {
+    if (!groupEl) return fallback;
+    var active = groupEl.querySelector('.poultry-pill.is-on');
+    return active ? active.dataset.value : fallback;
+  }
+
+  function getSelectedSymptoms() {
+    if (!poultrySymptomsWrap) return [];
+    return Array.from(poultrySymptomsWrap.querySelectorAll('.symptom-chip.is-on')).map(function (b) {
+      return b.dataset.symptom;
+    });
+  }
+
+  bindRadioGroup(poultryBirdGroup);
+  bindRadioGroup(poultryAgeGroup);
+  bindRadioGroup(poultryVaccGroup);
+  if (poultrySymptomsWrap) {
+    poultrySymptomsWrap.querySelectorAll('.symptom-chip').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        btn.classList.toggle('is-on');
+        if (activeMode === 'POULTRY') updateSteps(getSelectedSymptoms().length ? 2 : 1);
+      });
+    });
+  }
+  if (modeCropBtn) modeCropBtn.addEventListener('click', function () { if (!busy) setMode('CROP'); });
+  if (modePoultryBtn) modePoultryBtn.addEventListener('click', function () { if (!busy) setMode('POULTRY'); });
+  if (new URLSearchParams(location.search).get('mode') === 'poultry') setMode('POULTRY');
 
   /* ══════════════════════════════════════
      STEP INDICATOR & STATE
@@ -314,8 +387,13 @@
 
   if (diagnoseBtn) {
     diagnoseBtn.addEventListener('click', function () {
-      if (!selectedFile) {
+      if (activeMode === 'CROP' && !selectedFile) {
         errorMsg.textContent = 'Please take or choose a crop photo first.';
+        setState('error');
+        return;
+      }
+      if (activeMode === 'POULTRY' && !getSelectedSymptoms().length) {
+        errorMsg.textContent = 'Please tap at least one symptom you see in your poultry flock.';
         setState('error');
         return;
       }
@@ -325,7 +403,16 @@
 
   async function submitDiagnosis() {
     if (busy || !farmersReady) return;
-    if (!selectedFile) { errorMsg.textContent = 'Please take or choose a crop photo first.'; setState('error'); return; }
+    if (activeMode === 'CROP' && !selectedFile) {
+      errorMsg.textContent = 'Please take or choose a crop photo first.';
+      setState('error');
+      return;
+    }
+    if (activeMode === 'POULTRY' && !getSelectedSymptoms().length) {
+      errorMsg.textContent = 'Please tap at least one symptom you see in your poultry flock.';
+      setState('error');
+      return;
+    }
     if (!document.getElementById('farmer-form').reportValidity()) return;
     busy = true;
     diagnoseBtn.disabled = true;
@@ -333,8 +420,10 @@
     fileInput.disabled = true;
     if (cameraInput) cameraInput.disabled = true;
     setState('loading');
-    chamber.classList.add('is-scanning');
-    statusEl.textContent = 'CHECKING CROP…';
+    if (activeMode === 'CROP') {
+      chamber.classList.add('is-scanning');
+      statusEl.textContent = 'CHECKING CROP…';
+    }
     try {
       let farmerId = farmerSelect.value;
       if (!farmerId) {
@@ -348,21 +437,38 @@
         allFarmers.unshift(farmer);
         renderFarmerOptions('', farmer.id);
       }
-      const uploadFile = await compressImageForUpload(selectedFile);
-      if (uploadFile.size > 5 * 1024 * 1024) {
-        throw new Error('Image is still over 5 MB. Please take a closer photo and try again.');
+
+      let data;
+      if (activeMode === 'POULTRY') {
+        const payload = {
+          farmer_id: Number(farmerId),
+          bird_type: getGroupValue(poultryBirdGroup, 'BROILER'),
+          age_group: getGroupValue(poultryAgeGroup, 'GROWER'),
+          vaccinated: getGroupValue(poultryVaccGroup, 'UNKNOWN'),
+          symptoms: getSelectedSymptoms()
+        };
+        if (capturedCoords) {
+          payload.latitude = capturedCoords.latitude;
+          payload.longitude = capturedCoords.longitude;
+        }
+        data = await AgriAPI.json('diagnoses/poultry-triage/', payload);
+      } else {
+        const uploadFile = await compressImageForUpload(selectedFile);
+        if (uploadFile.size > 5 * 1024 * 1024) {
+          throw new Error('Image is still over 5 MB. Please take a closer photo and try again.');
+        }
+        const fd = new FormData();
+        fd.append('image', uploadFile);
+        fd.append('farmer_id', farmerId);
+        if (capturedCoords) {
+          fd.append('latitude', capturedCoords.latitude);
+          fd.append('longitude', capturedCoords.longitude);
+        }
+        data = await AgriAPI.request('diagnoses/', { method: 'POST', body: fd });
       }
-      const fd = new FormData();
-      fd.append('image', uploadFile);
-      fd.append('farmer_id', farmerId);
-      if (capturedCoords) {
-        fd.append('latitude', capturedCoords.latitude);
-        fd.append('longitude', capturedCoords.longitude);
-      }
-      const data = await AgriAPI.request('diagnoses/', { method: 'POST', body: fd });
       renderResult(data);
       setState('result');
-      statusEl.textContent = 'SAVED TO HISTORY';
+      if (activeMode === 'CROP') statusEl.textContent = 'SAVED TO HISTORY';
       if (window.innerWidth <= 960 && rCard && rCard.scrollIntoView) {
         rCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }
@@ -512,14 +618,43 @@
     var cleanName = rawName.replace(/_/g, ' ');
     var displayName = translateDisease(rawName);
     var isHealthy = cleanName.toLowerCase().includes('healthy');
+    var isPoultry = data.diagnosis_type === 'POULTRY' || cleanName.toLowerCase().startsWith('poultry ');
+    var rawResp = data.raw_ml_response || {};
+    var urgentVet = Boolean(rawResp.urgent_vet_alert);
 
     var nameEl = document.getElementById('rc-name');
     if (nameEl) nameEl.textContent = displayName;
     var eyebrowEl = document.getElementById('rc-eyebrow');
-    if (eyebrowEl) eyebrowEl.textContent = isHealthy ? t('rc_healthy') : t('rc_found');
+    if (eyebrowEl) {
+      eyebrowEl.textContent = isPoultry
+        ? t('p_triage_badge')
+        : (isHealthy ? t('rc_healthy') : t('rc_found'));
+    }
 
     var rcImg = document.getElementById('rc-img');
-    if (rcImg) { rcImg.src = data.image_url ? AgriAPI.media(data.image_url) : imgEl.src; }
+    if (isPoultry && !data.image_url) {
+      if (rcImg) rcImg.hidden = true;
+      if (rcPoultryCard) {
+        rcPoultryCard.hidden = false;
+        var sData = data.symptoms_data || rawResp.triage_input || {};
+        if (rcPoultryMeta) {
+          var metaParts = [sData.bird_type, sData.age_group, sData.symptoms ? (sData.symptoms.length + ' signs') : ''].filter(Boolean);
+          rcPoultryMeta.textContent = metaParts.join(' · ') || 'Flock Symptom Assessment';
+        }
+        if (rcPoultryDiff) {
+          var tops = Array.isArray(rawResp.top_predictions) ? rawResp.top_predictions : [];
+          rcPoultryDiff.textContent = tops.length > 1
+            ? 'Also consider: ' + tops.slice(1).map(function (p) { return translateDisease(p.disease) + ' (' + Math.round((p.confidence || 0) * 100) + '%)'; }).join(', ')
+            : 'Confirm diagnosis with a licensed veterinarian.';
+        }
+      }
+    } else {
+      if (rcPoultryCard) rcPoultryCard.hidden = true;
+      if (rcImg) {
+        rcImg.hidden = false;
+        rcImg.src = data.image_url ? AgriAPI.media(data.image_url) : imgEl.src;
+      }
+    }
 
     var conf = Math.max(0, Math.min(1, Number(data.confidence_score || 0) / 100));
     var pct  = Math.round(conf * 100);
@@ -531,7 +666,7 @@
       var circ = 2 * Math.PI * 45;
       setTimeout(function () {
         arc.style.strokeDashoffset = circ * (1 - conf);
-        arc.style.stroke = isHealthy || conf >= 0.85 ? 'var(--leaf)' : conf >= 0.65 ? 'var(--harvest)' : 'var(--critical)';
+        arc.style.stroke = urgentVet ? 'var(--critical)' : (isHealthy || conf >= 0.85 ? 'var(--leaf)' : conf >= 0.65 ? 'var(--harvest)' : 'var(--critical)');
       }, 350);
     }
 
@@ -539,7 +674,13 @@
     var guidanceText = '';
     if (guidanceEl) {
       guidanceEl.className = 'rc__guidance';
-      if (isHealthy) {
+      if (isPoultry && urgentVet) {
+        guidanceEl.classList.add('rc__guidance--low');
+        guidanceText = t('p_urgent_banner');
+      } else if (isPoultry) {
+        guidanceEl.classList.add('rc__guidance--warn');
+        guidanceText = t('p_triage_banner', { pct: pct });
+      } else if (isHealthy) {
         guidanceEl.classList.add('rc__guidance--good');
         guidanceText = t('guidance_good');
       } else if (conf >= 0.85) {
@@ -562,7 +703,10 @@
     var descEl = document.getElementById('rc-desc');
     if (descEl) descEl.textContent = descText;
 
-    var treatmentItems = ((data.disease_details || {}).treatments || []).flatMap(parseTreatment);
+    var bioItems = (Array.isArray(rawResp.biosecurity_steps) ? rawResp.biosecurity_steps : []).map(function (step) {
+      return { icon: ICON_SHIELD, text: t('p_biosecurity') + ': ' + step };
+    });
+    var treatmentItems = bioItems.concat(((data.disease_details || {}).treatments || []).flatMap(parseTreatment));
     var tList = document.getElementById('treatment-list');
     if (tList) {
       tList.innerHTML = '';
@@ -679,6 +823,7 @@
 
   window.addEventListener('agrigani:langchange', function () {
     stopSpeaking();
+    setMode(activeMode);
     renderFarmerOptions(farmerSearch ? farmerSearch.value : '');
     if (lastResultData && rCard && rCard.style.display === 'block') {
       renderResult(lastResultData);
@@ -697,6 +842,9 @@
     if (fileInput) fileInput.value = '';
     if (cameraInput) cameraInput.value = '';
     if (statusEl) statusEl.textContent = '';
+    if (poultrySymptomsWrap) {
+      poultrySymptomsWrap.querySelectorAll('.symptom-chip.is-on').forEach(function (b) { b.classList.remove('is-on'); });
+    }
     if (window.setCursorState) window.setCursorState('');
     setState('empty');
     updateSteps(1);

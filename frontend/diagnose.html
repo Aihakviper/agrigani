@@ -49,10 +49,15 @@
     <p style="color:var(--text-2);font-size:var(--small);max-width:480px;margin-inline:auto" data-i18n="diag_sub">Take a clear photo of one leaf or fruit. AgriGani shows what is wrong, how to treat it, and nearby shops with medicine.</p>
 
     <ol class="step-strip" aria-label="Diagnosis steps">
-      <li class="step-pill is-active" id="step-1"><span class="step-pill__num">1</span><span data-i18n="step_1">Take Photo</span></li>
+      <li class="step-pill is-active" id="step-1"><span class="step-pill__num">1</span><span id="step-1-label" data-i18n="step_1">Take Photo</span></li>
       <li class="step-pill" id="step-2"><span class="step-pill__num">2</span><span data-i18n="step_2">Farmer Details</span></li>
       <li class="step-pill" id="step-3"><span class="step-pill__num">3</span><span data-i18n="step_3">See Treatment</span></li>
     </ol>
+
+    <div class="mode-switch" role="tablist" aria-label="Diagnosis mode">
+      <button class="mode-switch__btn is-on" id="mode-crop-btn" type="button" role="tab" aria-selected="true" data-mode="CROP" data-i18n="mode_crop">Crop Photo</button>
+      <button class="mode-switch__btn" id="mode-poultry-btn" type="button" role="tab" aria-selected="false" data-mode="POULTRY" data-i18n="mode_poultry">Poultry Check</button>
+    </div>
   </div>
 </div>
 
@@ -64,10 +69,11 @@
     <div class="input-panel">
       <div class="input-panel__head">
         <div class="panel-dot"></div>
-        <div class="input-panel__title" data-i18n="panel_step1">Step 1 · Crop Photo</div>
+        <div class="input-panel__title" id="panel-step1-title" data-i18n="panel_step1">Step 1 · Crop Photo</div>
       </div>
       <div class="input-panel__body">
 
+        <div id="crop-input-section">
         <!-- SCANNER CHAMBER -->
         <div class="scanner-chamber" id="scanner-chamber" role="button" tabindex="0" aria-label="Upload crop image">
           <div class="scan-grid" aria-hidden="true"></div>
@@ -114,6 +120,54 @@
           <span class="photo-tip" data-i18n="tip_closeup">✓ 1 leaf close-up</span>
           <span class="photo-tip" data-i18n="tip_light">✓ Good daylight</span>
           <span class="photo-tip" data-i18n="tip_steady">✓ Hold steady</span>
+        </div>
+        </div><!-- /#crop-input-section -->
+
+        <!-- POULTRY SYMPTOM TRIAGE PANEL -->
+        <div id="poultry-input-section" class="poultry-panel" hidden>
+          <div class="poultry-group">
+            <div class="poultry-label" data-i18n="p_bird_type">Bird type</div>
+            <div class="poultry-pills" id="poultry-bird-type" role="radiogroup">
+              <button type="button" class="poultry-pill is-on" data-value="BROILER" data-i18n="p_broiler">Broiler</button>
+              <button type="button" class="poultry-pill" data-value="LAYER" data-i18n="p_layer">Layer</button>
+              <button type="button" class="poultry-pill" data-value="LOCAL" data-i18n="p_local">Local / Cockerel</button>
+            </div>
+          </div>
+
+          <div class="poultry-group">
+            <div class="poultry-label" data-i18n="p_age">Flock age</div>
+            <div class="poultry-pills" id="poultry-age-group" role="radiogroup">
+              <button type="button" class="poultry-pill" data-value="CHICK" data-i18n="p_chick">&lt; 2 weeks</button>
+              <button type="button" class="poultry-pill is-on" data-value="GROWER" data-i18n="p_grower">2 – 6 weeks</button>
+              <button type="button" class="poultry-pill" data-value="ADULT" data-i18n="p_adult">&gt; 6 weeks</button>
+            </div>
+          </div>
+
+          <div class="poultry-group">
+            <div class="poultry-label" data-i18n="p_vaccinated">Vaccinated on schedule?</div>
+            <div class="poultry-pills" id="poultry-vaccinated" role="radiogroup">
+              <button type="button" class="poultry-pill" data-value="YES" data-i18n="p_yes">Yes</button>
+              <button type="button" class="poultry-pill" data-value="NO" data-i18n="p_no">No</button>
+              <button type="button" class="poultry-pill is-on" data-value="UNKNOWN" data-i18n="p_unsure">Not sure</button>
+            </div>
+          </div>
+
+          <div class="poultry-group">
+            <div class="poultry-label" data-i18n="p_signs_label">Tap every sign you see in the flock</div>
+            <div class="symptom-grid" id="poultry-symptoms">
+              <button type="button" class="symptom-chip" data-symptom="bloody_droppings" data-i18n="sym_bloody">Bloody / brown stool</button>
+              <button type="button" class="symptom-chip" data-symptom="greenish_diarrhea" data-i18n="sym_green">Greenish watery stool</button>
+              <button type="button" class="symptom-chip" data-symptom="white_diarrhea" data-i18n="sym_white">White watery stool</button>
+              <button type="button" class="symptom-chip" data-symptom="yellow_diarrhea" data-i18n="sym_yellow">Yellowish diarrhea</button>
+              <button type="button" class="symptom-chip" data-symptom="twisted_neck" data-i18n="sym_neck">Twisted neck / weak legs</button>
+              <button type="button" class="symptom-chip" data-symptom="respiratory" data-i18n="sym_resp">Coughing / gasping</button>
+              <button type="button" class="symptom-chip" data-symptom="swollen_face" data-i18n="sym_face">Swollen face / eyes</button>
+              <button type="button" class="symptom-chip" data-symptom="comb_scabs" data-i18n="sym_scabs">Scabs on comb / beak</button>
+              <button type="button" class="symptom-chip" data-symptom="sudden_deaths" data-i18n="sym_deaths">Sudden deaths</button>
+              <button type="button" class="symptom-chip" data-symptom="ruffled_weak" data-i18n="sym_weak">Ruffled / not eating</button>
+              <button type="button" class="symptom-chip" data-symptom="egg_drop" data-i18n="sym_eggs">Drop in eggs</button>
+            </div>
+          </div>
         </div>
 
         <!-- STEP 2: FARMER FORM -->
@@ -213,6 +267,11 @@
 
         <div class="rc__hero">
           <img class="rc__image" id="rc-img" src="" alt="">
+          <div class="rc__poultry-card" id="rc-poultry-card" hidden>
+            <div class="rc__poultry-badge" data-i18n="p_triage_badge">Poultry Symptom Triage</div>
+            <div class="rc__poultry-meta" id="rc-poultry-meta"></div>
+            <div class="rc__poultry-diff" id="rc-poultry-diff"></div>
+          </div>
           <div class="rc__conf-wrap">
             <div class="cring">
               <svg class="cring__svg" width="110" height="110" viewBox="0 0 110 110">

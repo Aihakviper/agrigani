@@ -62,8 +62,8 @@ class VendorProductAdmin(admin.ModelAdmin):
 
 @admin.register(Diagnosis)
 class DiagnosisAdmin(admin.ModelAdmin):
-    list_display = ['id', 'farmer', 'disease', 'confidence_score', 'feedback_status', 'location', 'created_at']
-    list_filter = ['feedback_status', 'disease', 'region_code', 'created_at']
+    list_display = ['id', 'diagnosis_type', 'farmer', 'disease', 'confidence_score', 'feedback_status', 'location', 'created_at']
+    list_filter = ['diagnosis_type', 'feedback_status', 'disease', 'region_code', 'created_at']
     search_fields = ['farmer__full_name', 'location']
     ordering = ['-created_at']
     readonly_fields = ['raw_ml_response', 'created_at']

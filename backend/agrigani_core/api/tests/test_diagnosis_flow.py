@@ -133,3 +133,35 @@ class DiagnosisFlowTests(TestCase):
         token = jwt.encode({'user_id': 1, 'exp': datetime.now(timezone.utc) - timedelta(seconds=1)}, settings.SECRET_KEY, algorithm='HS256')
         self.client.credentials(HTTP_AUTHORIZATION='Bearer ' + token)
         self.assertEqual(self.client.get('/api/v1/diagnoses/').status_code, 401)
+
+
+    def test_poultry_triage_creates_record_and_refers_verified_vet_clinic(self):
+        from agrigani_core.core.models import Vendor
+
+        vet = Vendor.objects.create(
+            name='Kaduna Vet Clinic',
+            vendor_type='VET_CLINIC',
+            phone_number='08099990001',
+            address='12 Vet Way',
+            location='Kaduna',
+            region_code='NG-KD',
+            is_verified=True,
+            rating=4.8,
+        )
+        res = self.client.post(
+            '/api/v1/diagnoses/poultry-triage/',
+            {
+                'farmer_id': self.farmer_id,
+                'bird_type': 'BROILER',
+                'age_group': 'GROWER',
+                'vaccinated': 'NO',
+                'symptoms': ['twisted_neck', 'greenish_diarrhea', 'sudden_deaths'],
+            },
+            format='json',
+        )
+        self.assertEqual(res.status_code, 201, res.data)
+        self.assertEqual(res.data['diagnosis_type'], 'POULTRY')
+        self.assertEqual(res.data['disease_name'], 'Poultry Newcastle Disease')
+        self.assertTrue(res.data['raw_ml_response']['urgent_vet_alert'])
+        self.assertEqual(res.data['recommended_vendors'][0]['vendor']['id'], vet.id)
+        self.assertEqual(Diagnosis.objects.filter(diagnosis_type='POULTRY').count(), 1)

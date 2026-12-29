@@ -12,15 +12,32 @@
     if (text !== undefined) node.textContent = text;
     return node;
   }
+  function isPoultryRecord(row) {
+    return row.diagnosis_type === 'POULTRY' || (row.disease_name || '').toLowerCase().startsWith('poultry ');
+  }
   function render() {
     grid.replaceChildren();
-    const visible = records.filter(row => (row.disease_name || '').toLowerCase().includes(search.value.trim().toLowerCase())
-      && (filter !== 'high' || Number(row.confidence_score) >= 90) && filter !== 'livestock');
+    const visible = records.filter(row => {
+      const textOk = (row.disease_name || '').toLowerCase().includes(search.value.trim().toLowerCase());
+      const poultry = isPoultryRecord(row);
+      const filterOk = filter === 'all'
+        || (filter === 'high' && Number(row.confidence_score) >= 90)
+        || (filter === 'crop' && !poultry)
+        || (filter === 'livestock' && poultry);
+      return textOk && filterOk;
+    });
     for (const row of visible) {
       const card = element('div', 'archive-card'); card.setAttribute('role', 'listitem');
-      const image = element('img', ''); image.alt = 'Uploaded crop'; image.loading = 'lazy'; image.src = AgriAPI.media(row.image_url);
+      const poultry = isPoultryRecord(row);
+      let thumb;
+      if (row.image_url) {
+        thumb = element('img', ''); thumb.alt = 'Uploaded crop'; thumb.loading = 'lazy'; thumb.src = AgriAPI.media(row.image_url);
+      } else {
+        thumb = element('div', 'archive-card__badge', poultry ? 'POULTRY' : 'SCAN');
+      }
       const info = element('div', '');
-      info.append(element('div', 'archive-card__disease', row.disease_name || 'Unknown condition'));
+      const displayTitle = window.AgriI18n ? window.AgriI18n.translateDisease(row.disease_name) : (row.disease_name || 'Unknown condition');
+      info.append(element('div', 'archive-card__disease', displayTitle));
       info.append(element('div', 'archive-card__meta', `${row.farmer_name} · ${row.location} · ${new Date(row.created_at).toLocaleDateString()} · ${Number(row.confidence_score).toFixed(1)}%`));
       const actions = element('div', 'archive-card__actions');
       const view = element('a', 'btn btn--outline-leaf btn--sm', 'View result'); view.href = 'diagnose.html?id=' + encodeURIComponent(row.id);
@@ -33,7 +50,7 @@
           records = records.filter(item => item.id !== row.id); render(); status.textContent = 'Diagnosis deleted.';
         } catch (err) { status.textContent = err.message; remove.disabled = false; }
       });
-      actions.append(view, remove); card.append(image, info, actions); grid.append(card);
+      actions.append(view, remove); card.append(thumb, info, actions); grid.append(card);
     }
     empty.classList.toggle('is-on', visible.length === 0);
   }
@@ -46,5 +63,6 @@
     document.querySelectorAll('.chip').forEach(item => item.classList.remove('is-on'));
     chip.classList.add('is-on'); filter = chip.dataset.filter || 'all'; render();
   }));
+  window.addEventListener('agrigani:langchange', render);
   search.addEventListener('input', render); retry.addEventListener('click', load); load();
 })();

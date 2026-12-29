@@ -47,6 +47,22 @@
 .integration-message { margin: 14px 0; overflow-wrap: anywhere; font-size: var(--small); color: var(--text-2); }
 .integration-error { color: var(--critical); font-weight: 500; }
 .archive-card img { width: 70px; height: 70px; object-fit: cover; border-radius: 12px; }
+.archive-card__badge {
+  width: 70px;
+  height: 70px;
+  border-radius: 12px;
+  background: rgba(232, 160, 48, 0.14);
+  border: 1px solid rgba(232, 160, 48, 0.35);
+  color: var(--sun);
+  font-family: var(--f-data);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
 button:disabled { opacity: .55; cursor: wait; }
 
 body:has(.account-panel), .account-panel * { cursor: auto; }

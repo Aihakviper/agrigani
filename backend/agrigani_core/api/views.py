@@ -31,13 +31,14 @@ from .serializers import (
     TreatmentSerializer, VendorSerializer, DiagnosisSerializer,
     DiagnosisListSerializer, DiagnosisCreateSerializer, DiagnosisFeedbackSerializer,
     LoginSerializer, PasswordResetConfirmSerializer,
-    PasswordResetRequestSerializer, ProductSerializer, RegisterSerializer,
+    PasswordResetRequestSerializer, PoultryTriageSerializer, ProductSerializer, RegisterSerializer,
     UserSerializer, VendorInquiryCreateSerializer, VendorInquirySerializer,
     VendorProductSerializer,
 )
 from .authentication import JWTAuthentication
 from .crop_catalog import get_canonical_crop_class_name, get_crop_catalog_entry
 from .geo import haversine_km
+from .poultry_catalog import evaluate_poultry_triage, get_poultry_catalog_entry
 from .storage_service import ObjectStorageService
 from .ml_service import MLRejectedImageError, MLServiceClient, MockMLServiceClient
 
@@ -550,16 +551,41 @@ class DiagnosisViewSet(viewsets.ModelViewSet):
         return disease
     
     def _recommend_vendors(self, diagnosis, region_code):
-        """Link verified regional vendors carrying a relevant in-stock product, ranked by distance when GPS is available."""
-        candidates = list(
-            Vendor.objects.filter(
+        """Link verified regional vendors carrying a relevant in-stock product, or verified vet clinics for livestock."""
+        is_livestock = (
+            diagnosis.diagnosis_type == 'POULTRY'
+            or (diagnosis.disease and diagnosis.disease.category == 'LIVESTOCK')
+        )
+
+        if is_livestock:
+            matched_qs = Vendor.objects.filter(
                 region_code=region_code,
                 is_verified=True,
+                vendor_type__in=['VET_CLINIC', 'PHARMACY'],
                 inventory__in_stock=True,
                 inventory__product__is_active=True,
                 inventory__product__treatments__disease=diagnosis.disease,
             ).distinct()
-        )
+            candidates = list(matched_qs)
+            # For viral outbreaks or regions without seeded vet stock, still refer verified vet clinics.
+            if len(candidates) < 5:
+                existing_ids = {v.id for v in candidates}
+                extra_vets = Vendor.objects.filter(
+                    region_code=region_code,
+                    is_verified=True,
+                    vendor_type__in=['VET_CLINIC', 'PHARMACY'],
+                ).exclude(id__in=existing_ids)
+                candidates.extend(extra_vets)
+        else:
+            candidates = list(
+                Vendor.objects.filter(
+                    region_code=region_code,
+                    is_verified=True,
+                    inventory__in_stock=True,
+                    inventory__product__is_active=True,
+                    inventory__product__treatments__disease=diagnosis.disease,
+                ).distinct()
+            )
 
         ranked = []
         has_diag_coords = diagnosis.latitude is not None and diagnosis.longitude is not None
@@ -653,6 +679,64 @@ class DiagnosisViewSet(viewsets.ModelViewSet):
             'feedback_notes': diagnosis.feedback_notes,
             'feedback_at': diagnosis.feedback_at,
         })
+
+    @action(detail=False, methods=['post'], url_path='poultry-triage')
+    def poultry_triage(self, request):
+        """Run poultry symptom triage, save Diagnosis record, and attach nearby verified vet clinics."""
+        serializer = PoultryTriageSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        validated = serializer.validated_data
+
+        farmer = get_object_or_404(Farmer, id=validated['farmer_id'], user=request.user)
+        triage = evaluate_poultry_triage(
+            symptoms=validated['symptoms'],
+            bird_type=validated['bird_type'],
+            age_group=validated['age_group'],
+            vaccinated=validated['vaccinated'],
+        )
+        disease = self._get_or_create_poultry_disease(triage['disease_name'])
+        region_code = validated.get('region_code') or farmer.region_code
+        location = validated.get('location') or farmer.location
+
+        diagnosis = Diagnosis.objects.create(
+            farmer=farmer,
+            disease=disease,
+            diagnosis_type='POULTRY',
+            image_url='',
+            symptoms_data=triage['triage_input'],
+            confidence_score=triage['disease_confidence'] * 100,
+            location=location,
+            region_code=region_code,
+            latitude=validated.get('latitude'),
+            longitude=validated.get('longitude'),
+            ml_model_version=triage['ml_model_version'],
+            raw_ml_response=triage,
+            notes=validated.get('notes', ''),
+        )
+        self._recommend_vendors(diagnosis, region_code)
+        return Response(DiagnosisSerializer(diagnosis).data, status=status.HTTP_201_CREATED)
+
+    def _get_or_create_poultry_disease(self, disease_name):
+        entry = get_poultry_catalog_entry(disease_name)
+        disease, _ = Disease.objects.update_or_create(
+            name=disease_name,
+            defaults={
+                'scientific_name': entry.get('scientific_name', ''),
+                'category': 'LIVESTOCK',
+                'description': entry.get('description', disease_name),
+                'symptoms': entry.get('symptoms', ''),
+                'causes': entry.get('causes', ''),
+                'prevention_tips': entry.get('prevention_tips', ''),
+                'severity_level': entry.get('severity_level', 4),
+            },
+        )
+        for treatment_data in entry.get('treatments', []):
+            Treatment.objects.update_or_create(
+                disease=disease,
+                medicine_name=treatment_data['medicine_name'],
+                defaults=treatment_data,
+            )
+        return disease
 
 
 
