@@ -1,7 +1,8 @@
 """
-YOLOv8 disease prediction model handler.
+YOLOv8 disease prediction model handler using lightweight ONNX Runtime inference.
 """
 
+import json
 import logging
 import os
 import tempfile
@@ -12,10 +13,9 @@ from urllib.parse import quote
 
 import cv2
 import numpy as np
+import onnxruntime as ort
 import requests
-import torch
 from PIL import Image
-from ultralytics import YOLO
 
 logger = logging.getLogger(__name__)
 
@@ -25,7 +25,7 @@ class UnsupportedImageError(ValueError):
 
 
 class DiseasePredictor:
-    """Runs crop disease prediction using a trained YOLOv8 classification model."""
+    """Runs crop disease prediction using an exported YOLOv8 ONNX classification model."""
 
     MIN_DIMENSION = 64
     MIN_STD = 12.0
@@ -42,12 +42,15 @@ class DiseasePredictor:
             resolved_parents[3] if len(resolved_parents) > 3 else resolved_parents[-1]
         )
         self.model_path = self._resolve_model_path(model_path)
-        self.class_names_path = class_names_path or str(self.project_root / "data" / "class_names.txt")
+        self.class_names_path = class_names_path or str(
+            self.project_root / "data" / "class_names.txt"
+        )
         self.centroids_path = Path(__file__).resolve().parent / "class_centroids.npy"
-        self.model = None
+        self.model: Optional[ort.InferenceSession] = None
+        self._input_name: Optional[str] = None
+        self.imgsz: int = 224
         self.class_names = []
         self.class_centroids: Optional[np.ndarray] = None
-        self._last_embedding: Optional[torch.Tensor] = None
         self._infer_lock = threading.Lock()
         self._face_cascades = self._load_face_cascades()
         self._hog = self._load_people_detector()
@@ -202,14 +205,15 @@ class DiseasePredictor:
             candidates.append(Path(env_path))
 
         cache_dir = Path(os.getenv("MODEL_CACHE_DIR", Path(tempfile.gettempdir()) / "agrigani"))
-        object_name = os.getenv("SUPABASE_MODEL_OBJECT", "best.pt").strip().lstrip("/") or "best.pt"
+        object_name = (
+            os.getenv("SUPABASE_MODEL_OBJECT", "best.onnx").strip().lstrip("/")
+            or "best.onnx"
+        )
         cached_model_path = cache_dir / Path(object_name).name
 
         candidates.extend([
-            self.project_root / "runs" / "classify" / "models" / "yolov8" / "train" / "weights" / "best.pt",
-            self.project_root / "runs" / "classify" / "models" / "yolov8" / "train" / "weights" / "last.pt",
-            self.project_root / "yolov8s-cls.pt",
-            self.project_root / "models" / "best.pt",
+            self.project_root / "runs" / "classify" / "models" / "yolov8" / "train" / "weights" / "best.onnx",
+            self.project_root / "models" / "best.onnx",
             cached_model_path,
         ])
 
@@ -225,7 +229,7 @@ class DiseasePredictor:
         return str(candidates[0])
 
     def _download_remote_model(self, destination: Path, object_name: str) -> Optional[Path]:
-        """Download model weights from YOLO_MODEL_URL or Supabase Storage if configured."""
+        """Download ONNX weights from YOLO_MODEL_URL or Supabase Storage if configured."""
         explicit_url = os.getenv("YOLO_MODEL_URL", "").strip()
         supabase_url = os.getenv("SUPABASE_URL", "").strip().rstrip("/")
         supabase_key = os.getenv("SUPABASE_SERVICE_ROLE_KEY", "").strip()
@@ -251,7 +255,7 @@ class DiseasePredictor:
         tmp_path = destination.with_suffix(destination.suffix + ".tmp")
 
         try:
-            logger.info("Downloading YOLOv8 weights from remote storage to %s", destination)
+            logger.info("Downloading ONNX model from remote storage to %s", destination)
             with requests.get(url, headers=headers, stream=True, timeout=120) as response:
                 response.raise_for_status()
                 with open(tmp_path, "wb") as handle:
@@ -259,10 +263,10 @@ class DiseasePredictor:
                         if chunk:
                             handle.write(chunk)
             os.replace(tmp_path, destination)
-            logger.info("Downloaded YOLOv8 weights (%d bytes)", destination.stat().st_size)
+            logger.info("Downloaded ONNX model (%d bytes)", destination.stat().st_size)
             return destination
         except Exception as exc:
-            logger.error("Failed to download YOLOv8 weights: %s", exc)
+            logger.error("Failed to download ONNX model: %s", exc)
             if tmp_path.exists():
                 tmp_path.unlink(missing_ok=True)
             return None
@@ -287,28 +291,32 @@ class DiseasePredictor:
         return hog
 
     def load_model(self):
-        """Load trained YOLOv8 model and class centroids."""
+        """Load ONNX Runtime session and OOD class centroids."""
         if not os.path.exists(self.model_path):
-            logger.error("YOLOv8 model file not found: %s", self.model_path)
+            logger.error("ONNX model file not found: %s", self.model_path)
             self.model = None
             return
 
-        self.model = YOLO(self.model_path)
-        self._register_embedding_hook()
-        self._load_centroids()
-        logger.info("YOLOv8 model loaded from %s", self.model_path)
+        sess_options = ort.SessionOptions()
+        sess_options.intra_op_num_threads = int(os.getenv("ORT_INTRA_OP_NUM_THREADS", "1"))
+        sess_options.inter_op_num_threads = 1
+        sess_options.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
 
-    def _register_embedding_hook(self):
-        """Capture penultimate 1280-dim embeddings for OOD rejection."""
-        try:
-            head = self.model.model.model[-1]
-            linear = getattr(head, "linear", None)
-            if linear is not None:
-                def _hook(_module, inputs, _output):
-                    self._last_embedding = inputs[0].detach()
-                linear.register_forward_hook(_hook)
-        except Exception as exc:
-            logger.warning("Could not attach OOD embedding hook: %s", exc)
+        self.model = ort.InferenceSession(
+            self.model_path,
+            sess_options=sess_options,
+            providers=["CPUExecutionProvider"],
+        )
+        self._input_name = self.model.get_inputs()[0].name
+        meta = self.model.get_modelmeta().custom_metadata_map or {}
+        if meta.get("imgsz"):
+            try:
+                self.imgsz = int(meta["imgsz"])
+            except ValueError:
+                self.imgsz = 224
+
+        self._load_centroids()
+        logger.info("ONNX model loaded from %s (imgsz=%d)", self.model_path, self.imgsz)
 
     def _load_centroids(self):
         if self.centroids_path.exists():
@@ -319,12 +327,19 @@ class DiseasePredictor:
                 logger.info("Loaded OOD class centroids from %s", self.centroids_path)
 
     def load_class_names(self):
-        """Load class names from the YOLO model, class file, or fallback dataset names."""
-        if self.model is not None and getattr(self.model, "names", None):
-            names = self.model.names
-            self.class_names = [names[index] for index in sorted(names)] if isinstance(names, dict) else list(names)
-            logger.info("Loaded %s class names from YOLO model", len(self.class_names))
-            return
+        """Load class names from ONNX metadata, class file, or canonical fallback list."""
+        if self.model is not None:
+            meta = self.model.get_modelmeta().custom_metadata_map or {}
+            raw_names = meta.get("class_names")
+            if raw_names:
+                try:
+                    parsed = json.loads(raw_names)
+                    if isinstance(parsed, list) and parsed:
+                        self.class_names = [str(name) for name in parsed]
+                        logger.info("Loaded %s class names from ONNX metadata", len(self.class_names))
+                        return
+                except ValueError:
+                    logger.warning("Could not parse class_names metadata from ONNX model")
 
         if os.path.exists(self.class_names_path):
             with open(self.class_names_path, "r", encoding="utf-8") as file:
@@ -346,6 +361,26 @@ class DiseasePredictor:
             "Tomato leaf blight", "Tomato leaf curl", "Tomato septoria leaf spot",
             "Tomato_verticulium_wilt",
         ]
+
+    def _preprocess(self, rgb: Image.Image) -> np.ndarray:
+        """Match Ultralytics classify_transforms: shortest-edge bilinear resize -> center crop -> [0, 1] NCHW."""
+        size = self.imgsz
+        width, height = rgb.size
+        if width < height:
+            new_w = size
+            new_h = int(round(height * (size / width)))
+        else:
+            new_h = size
+            new_w = int(round(width * (size / height)))
+
+        resized = rgb.resize((new_w, new_h), Image.Resampling.BILINEAR)
+        left = (new_w - size) // 2
+        top = (new_h - size) // 2
+        cropped = resized.crop((left, top, left + size, top + size))
+
+        arr = np.asarray(cropped, dtype=np.float32) / 255.0
+        chw = np.transpose(arr, (2, 0, 1))
+        return np.expand_dims(chw, axis=0)
 
     def _validate_image_content(self, rgb: Image.Image) -> None:
         """Reject images that are blank, low-quality, contain humans, or lack crop foliage."""
@@ -438,10 +473,14 @@ class DiseasePredictor:
                 "The uploaded image does not appear to be a crop plant. Please upload a close-up photo of cashew, cassava, maize, or tomato."
             )
 
-    def _check_ood_and_confidence(self, top_confidence: float) -> None:
+    def _check_ood_and_confidence(
+        self,
+        top_confidence: float,
+        embedding: Optional[np.ndarray],
+    ) -> None:
         """Reject inputs whose deep features or softmax confidence fall outside trained crops."""
-        if self.class_centroids is not None and self._last_embedding is not None:
-            emb = self._last_embedding[0].detach().cpu().numpy().astype(np.float32)
+        if self.class_centroids is not None and embedding is not None:
+            emb = np.asarray(embedding, dtype=np.float32).reshape(-1)
             emb_norm = emb / (float(np.linalg.norm(emb)) + 1e-12)
             max_similarity = float(np.max(self.class_centroids @ emb_norm))
             if max_similarity < self.MIN_CENTROID_SIMILARITY:
@@ -462,31 +501,33 @@ class DiseasePredictor:
     def predict(self, image: Image.Image, top_k: int = 5) -> Dict:
         """Predict disease from a PIL image."""
         if self.model is None:
-            raise RuntimeError(f"YOLOv8 model is not loaded. Expected weights at {self.model_path}")
+            raise RuntimeError(
+                f"ONNX model is not loaded. Expected weights at {self.model_path}"
+            )
 
         rgb = image.convert("RGB")
         self._validate_image_content(rgb)
+        tensor = self._preprocess(rgb)
 
         with self._infer_lock:
-            self._last_embedding = None
-            results = self.model(rgb, verbose=False)
-            probs = results[0].probs
+            outputs = self.model.run(None, {self._input_name: tensor})
 
-            top_class_idx = int(probs.top1)
-            top_confidence = float(probs.top1conf)
-            self._check_ood_and_confidence(top_confidence)
+        probs = np.asarray(outputs[0][0], dtype=np.float32)
+        embedding = outputs[1][0] if len(outputs) > 1 else None
+
+        sorted_indices = np.argsort(probs)[::-1]
+        top_class_idx = int(sorted_indices[0])
+        top_confidence = float(probs[top_class_idx])
+        self._check_ood_and_confidence(top_confidence, embedding)
 
         disease_name = self._class_name(top_class_idx)
-
-        top_predictions = []
-        top_indices = probs.top5[:top_k]
-        top_confidences = probs.top5conf[:top_k].cpu().numpy()
-
-        for index, confidence in zip(top_indices, top_confidences):
-            top_predictions.append({
-                "disease": self._class_name(int(index)),
-                "confidence": float(confidence),
-            })
+        top_predictions = [
+            {
+                "disease": self._class_name(int(idx)),
+                "confidence": float(probs[int(idx)]),
+            }
+            for idx in sorted_indices[:top_k]
+        ]
 
         logger.info("Prediction: %s (%.2f%%)", disease_name, top_confidence * 100)
 

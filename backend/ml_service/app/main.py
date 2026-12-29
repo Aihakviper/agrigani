@@ -111,8 +111,8 @@ async def model_info():
     return {
         "model_version": "YOLOv8s-cls v2.0",
         "model_type": "YOLOv8 Classification",
-        "framework": "Ultralytics",
-        "input_size": [224, 224, 3],
+        "framework": "ONNX Runtime",
+        "input_size": [predictor.imgsz, predictor.imgsz, 3],
         "classes": predictor.class_names,
         "num_classes": len(predictor.class_names),
         "supported_crops": SUPPORTED_CROPS,

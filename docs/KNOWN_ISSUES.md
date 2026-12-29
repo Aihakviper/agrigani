@@ -12,8 +12,8 @@
 - Image-quality, human/non-crop, and centroid OOD rejection are active in the ML
   pipeline.
 - ML service hardened with allowlisted image hosts, `X-ML-API-Key` protection,
-  env-driven CORS, sanitized 500 errors, Supabase `agrigani-models` weight
-  downloading, and Hugging Face Spaces Docker packaging.
+  env-driven CORS, sanitized 500 errors, Supabase `agrigani-models` ONNX weight
+  downloading, and lightweight ONNX Runtime Docker packaging for Render.
 - Django Supabase Storage upload/delete (`agrigani-images`) uses the Storage
   REST API directly and cleans up rejected/failed/deleted diagnosis images.
 

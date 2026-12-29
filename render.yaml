@@ -1,5 +1,28 @@
 services:
   - type: web
+    name: agrigani-ml
+    runtime: docker
+    rootDir: backend/ml_service
+    dockerfilePath: ./Dockerfile
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: SUPABASE_MODELS_BUCKET
+        value: agrigani-models
+      - key: SUPABASE_MODEL_OBJECT
+        value: best.onnx
+      - key: ML_API_KEY
+        sync: false
+      - key: ML_ALLOWED_IMAGE_HOSTS
+        sync: false
+      - key: ML_CORS_ORIGINS
+        sync: false
+
+  - type: web
     name: agrigani-api
     runtime: python
     rootDir: backend

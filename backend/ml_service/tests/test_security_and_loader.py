@@ -42,10 +42,10 @@ class MLSecurityAndLoaderTests(unittest.TestCase):
 
     def test_downloads_model_from_supabase_bucket_when_missing_locally(self):
         with tempfile.TemporaryDirectory() as tmpdir:
-            dest = Path(tmpdir) / "best.pt"
+            dest = Path(tmpdir) / "best.onnx"
             mock_response = MagicMock()
             mock_response.raise_for_status.return_value = None
-            mock_response.iter_content.return_value = [b"fake-yolo-weights"]
+            mock_response.iter_content.return_value = [b"fake-onnx-weights"]
             mock_response.__enter__.return_value = mock_response
             mock_response.__exit__.return_value = None
 
@@ -54,19 +54,19 @@ class MLSecurityAndLoaderTests(unittest.TestCase):
                 "SUPABASE_URL": "https://demo.supabase.co",
                 "SUPABASE_SERVICE_ROLE_KEY": "svc-key",
                 "SUPABASE_MODELS_BUCKET": "agrigani-models",
-                "SUPABASE_MODEL_OBJECT": "best.pt",
+                "SUPABASE_MODEL_OBJECT": "best.onnx",
             }
             with patch.dict(os.environ, env, clear=False), patch(
                 "app.model.requests.get", return_value=mock_response
             ) as get_mock:
-                downloaded = predictor._download_remote_model(dest, "best.pt")
+                downloaded = predictor._download_remote_model(dest, "best.onnx")
 
             self.assertEqual(downloaded, dest)
-            self.assertEqual(dest.read_bytes(), b"fake-yolo-weights")
+            self.assertEqual(dest.read_bytes(), b"fake-onnx-weights")
             called_url = get_mock.call_args.args[0]
             self.assertEqual(
                 called_url,
-                "https://demo.supabase.co/storage/v1/object/authenticated/agrigani-models/best.pt",
+                "https://demo.supabase.co/storage/v1/object/authenticated/agrigani-models/best.onnx",
             )
             self.assertEqual(get_mock.call_args.kwargs["headers"]["Authorization"], "Bearer svc-key")
 
